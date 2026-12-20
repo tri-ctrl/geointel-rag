@@ -1,0 +1,20 @@
+{
+  "source_sha256": "a688b6908a9bbeda49a68b6ac50d5d57f1daf9afc97628682f025ccff029c7ea",
+  "source_url": "https://fcsc.gov.ae/wp-content/uploads/2025/12/UAE-Unified-Numbers-En.pdf",
+  "page": 34,
+  "year": 2024,
+  "reviewed_at": "2026-12-20T15:29:37+00:00",
+  "method": "Codex visual transcription of the original page at 3x scale, left to right. Checked against layout extraction. No independent human sign-off.",
+  "encoding": "SHA-256 of compact JSON arrays of strings in printed order. Retain decimal precision and join line breaks with spaces.",
+  "station_columns": [
+    "station",
+    "annual_rainfall_mm",
+    "rainy_days"
+  ],
+  "month_columns": [
+    "month",
+    "mean_rainfall_mm"
+  ],
+  "stations_sha256": "ca702ef3cc09010e3b8a6d0c2081bfbba8605fc6d2f20d76864903e759765562",
+  "months_sha256": "e28ed85ea1c4511a71617fa0033d42b349003c722925481050a5f32607d239af"
+}

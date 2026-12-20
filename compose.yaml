@@ -1,0 +1,133 @@
+x-issuer: &issuer http://127.0.0.1:${KEYCLOAK_PORT:-8180}/realms/geointel
+x-api-image: &api-image ${COMPOSE_PROJECT_NAME:-geointel-rag}-api
+x-runtime: &runtime
+  PGHOST: db
+  PGDATABASE: geo
+  PGUSER: geo_app
+  PGPASSWORD: ${APP_DB_PASSWORD}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  FCSC_PROVIDER_ALLOWED: ${FCSC_PROVIDER_ALLOWED:-false}
+  EMBED_MODEL: ${EMBED_MODEL:-text-embedding-3-small}
+  LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?run python3 tools/setup_identity.py}
+  S3_ENDPOINT: http://storage:8333
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?run python3 tools/setup_identity.py}
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set password}
+      POSTGRES_DB: geo
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d geo]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: *api-image
+    pull_policy: never
+    command: ["python", "-m", "migrations.bootstrap"]
+    environment:
+      PGHOST: db
+      PGDATABASE: geo
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DISPATCH_DB_PASSWORD: ${DISPATCH_DB_PASSWORD:?run python3 tools/setup_identity.py}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run python3 tools/setup_identity.py}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?run python3 tools/setup_identity.py}
+      OIDC_ISSUER: *issuer
+    depends_on:
+      db:
+        condition: service_healthy
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://127.0.0.1:${KEYCLOAK_PORT:-8180}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: geo_keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?run python3 tools/setup_identity.py}
+      APP_ORIGIN: http://127.0.0.1:${API_PORT:-8000}
+      ANALYST_A_PASSWORD: ${ANALYST_A_PASSWORD:?run python3 tools/setup_identity.py}
+      ANALYST_B_PASSWORD: ${ANALYST_B_PASSWORD:?run python3 tools/setup_identity.py}
+    ports: ["127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"]
+    volumes:
+      - ./identity/geointel-realm.json:/opt/keycloak/data/import/geointel-realm.json:ro
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$REDIS_PASSWORD\""]
+    volumes: ["broker:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  storage:
+    image: chrislusf/seaweedfs:4.16
+    environment:
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        printf '{"identities":[{"name":"geointel","credentials":[{"accessKey":"geointel","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}' "$S3_SECRET_KEY" > /tmp/s3.json
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -master.volumeSizeLimitMB=256 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json
+    volumes: ["objects:/data"]
+    tmpfs: ["/tmp"]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+  worker:
+    image: *api-image
+    pull_policy: never
+    user: "65534:65534"
+    command: ["celery", "-A", "app.worker:queue", "worker", "--beat", "--schedule=/tmp/geointel-beat", "--concurrency=1", "--loglevel=WARNING", "--without-gossip", "--without-mingle"]
+    environment:
+      <<: *runtime
+      DISPATCH_DB_PASSWORD: ${DISPATCH_DB_PASSWORD}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+  api:
+    image: *api-image
+    build: .
+    environment:
+      <<: *runtime
+      OIDC_ISSUER: *issuer
+      OIDC_JWKS_URL: http://keycloak:8080/realms/geointel/protocol/openid-connect/certs
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  broker:
+  objects:
+  db:

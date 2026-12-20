@@ -1,0 +1,25 @@
+[
+{
+  "title": "FCSC — Unified UAE Numbers",
+  "kind": "report",
+  "publisher": "Federal Competitiveness and Statistics Centre (FCSC), United Arab Emirates",
+  "url": "https://fcsc.gov.ae/wp-content/uploads/2025/12/UAE-Unified-Numbers-En.pdf",
+  "publication_page": "https://fcsc.gov.ae/media-center-publication/",
+  "terms_url": "https://fcsc.gov.ae/terms-and-conditions/",
+  "license": "FCSC website terms, Proprietary Rights 1–7. Copyrighted report. Credit FCSC, do not distort or imply endorsement. Personal reuse subject to conditions. No reuse of graphics or images. Confirm rights for third-party processing and obtain permission where required for reproduction, publication or commercial use.",
+  "acquired_at": "2026-12-20T10:34:58Z",
+  "sha256": "a688b6908a9bbeda49a68b6ac50d5d57f1daf9afc97628682f025ccff029c7ea",
+  "bytes": 14837239,
+  "pages": 47,
+  "crs": null,
+  "crs_note": "Non-spatial PDF. No georeferenced layer.",
+  "observation_period": "Page 34 only, calendar 2024 by station and monthly means January–December 2024. Other pages cover different periods.",
+  "units": "Page 34 rainfall in mm and rainy days in days",
+  "status": "Original PDF verified by SHA-256. Page 34 covers annual station rainfall and monthly means. Check reuse terms before indexing."
+},
+{"title":"FCSC — Climate Statistics","url":"https://uaestat.fcsc.gov.ae/","kind":"catalog","status":"Rainfall indicators dataflow DF_CLIMATE_RAIN identified; export not verified."},
+{"title":"FGIC — Automatic Weather Stations","url":"https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50","kind":"gis","status":"Layer metadata located; feature access, dates and reuse terms pending."},
+{"title":"FGIC — Watershed UAE","url":"https://stgnsdi.fgic.gov.ae/publishing/rest/services/Watershed_UAE/MapServer","kind":"gis","status":"Service metadata located; not verified for production use."},
+{"title":"Dubai Municipality — Open Data","url":"https://www.dm.gov.ae/open-data2/","kind":"catalog","status":"Official catalog; dataset-specific access pending."},
+{"title":"UAE Government — Geospatial platforms","url":"https://u.ae/en/about-the-uae/digital-uae/data/geospatial-data-platforms","kind":"catalog","status":"Official discovery portal."}
+]

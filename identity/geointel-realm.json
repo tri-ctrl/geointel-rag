@@ -1,0 +1,75 @@
+{
+  "realm": "geointel",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "geointel-web",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "fullScopeAllowed": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "${APP_ORIGIN}/"
+      ],
+      "webOrigins": [
+        "${APP_ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_ORIGIN}/"
+      },
+      "protocolMappers": [
+        {
+          "name": "GeoIntel API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "geointel-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "d4da2566-ad7f-45c3-9b5a-79d630c6f101",
+      "username": "analyst-a",
+      "firstName": "Analyst",
+      "lastName": "A",
+      "enabled": true,
+      "email": "analyst-a@example.invalid",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${ANALYST_A_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "id": "d4da2566-ad7f-45c3-9b5a-79d630c6f102",
+      "username": "analyst-b",
+      "firstName": "Analyst",
+      "lastName": "B",
+      "enabled": true,
+      "email": "analyst-b@example.invalid",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${ANALYST_B_PASSWORD}"
+        }
+      ]
+    }
+  ]
+}
