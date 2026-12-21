@@ -18,7 +18,39 @@
   "status": "Original PDF verified by SHA-256. Page 34 covers annual station rainfall and monthly means. Check reuse terms before indexing."
 },
 {"title":"FCSC — Climate Statistics","url":"https://uaestat.fcsc.gov.ae/","kind":"catalog","status":"Rainfall indicators dataflow DF_CLIMATE_RAIN identified; export not verified."},
-{"title":"FGIC — Automatic Weather Stations","url":"https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50","kind":"gis","status":"Layer metadata located; feature access, dates and reuse terms pending."},
+{
+  "title": "FGIC — Automatic Weather Stations",
+  "url": "https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50",
+  "kind": "gis",
+  "status": "Metadata verified. Station features withheld pending written permission.",
+  "id": "fgic-aws-50",
+  "publisher": "Federal Geographic Information Center (FGIC), United Arab Emirates",
+  "terms_url": "https://atlas.fgic.gov.ae/uaeatlas/TermsAndConditions?lang=en",
+  "license": "Union Atlas terms require written FGIC permission for systematic retrieval into a database. No permission on file.",
+  "metadata": {
+    "url": "https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50?f=pjson",
+    "sha256": "6f87c0fa2fc5f5a415d340c2649a7588328eec302a74a55ec3f80c7284382647",
+    "acquired_at": "2026-12-21T11:41:32Z",
+    "bytes": 12445,
+    "service_item": "fcd7138ee71e46f2a1a3a13b7a1844d1",
+    "source_epsg": 4326,
+    "extent_epsg": 3857,
+    "extent": [
+      5744549.927209532,
+      2597488.7378240027,
+      6274399.533928087,
+      3002727.670648296
+    ],
+    "time_extent": [
+      "2015-01-01",
+      "2021-12-01"
+    ]
+  },
+  "crs": "Source EPSG:4326, service extent EPSG:3857 (Esri 102100)",
+  "units": "Source longitude and latitude in degrees, map extent in metres. AWS_TOTAL_RAIN_MM declares mm. No measurements acquired.",
+  "observation_period": null,
+  "period_note": "Published AWS_DATE range only. Coverage and accumulation intervals have not been verified."
+},
 {"title":"FGIC — Watershed UAE","url":"https://stgnsdi.fgic.gov.ae/publishing/rest/services/Watershed_UAE/MapServer","kind":"gis","status":"Service metadata located; not verified for production use."},
 {"title":"Dubai Municipality — Open Data","url":"https://www.dm.gov.ae/open-data2/","kind":"catalog","status":"Official catalog; dataset-specific access pending."},
 {"title":"UAE Government — Geospatial platforms","url":"https://u.ae/en/about-the-uae/digital-uae/data/geospatial-data-platforms","kind":"catalog","status":"Official discovery portal."}

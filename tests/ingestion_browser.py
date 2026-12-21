@@ -41,8 +41,8 @@ def check():
         browser = pw.chromium.launch(channel="chrome", headless=True)
         page = browser.new_page(reduced_motion="reduce")
 
-        # Keep the registered OIDC redirect origin, forwarding every app request to
-        # the test API. No synthetic HTTP responses, provider output or credentials.
+        # Preserve the registered OIDC redirect origin and send data operations
+        # to the isolated API. The login redirect loads the deployed app shell.
         def forward(route):
             endpoint = target + route.request.url[len(origin) :]
             route.fulfill(response=route.fetch(url=endpoint, timeout=60000))
@@ -50,6 +50,7 @@ def check():
         page.route(origin + "/**", forward)
         sign_in(page, origin, issuer, "analyst-a")
         page.click('[data-page="sources"]')
+        expect(page.locator("#refreshJobs")).to_be_visible()
         page.set_input_files(
             "#pdf",
             {

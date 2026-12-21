@@ -1,0 +1,5 @@
+# Keep the existing PostgreSQL 16 and pgvector binaries and volume layout.
+FROM pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+RUN apt-get update -o APT::Update::Error-Mode=any \
+    && apt-get install -y --no-install-recommends postgresql-16-postgis-3 postgresql-16-postgis-3-scripts \
+    && rm -rf /var/lib/apt/lists/*

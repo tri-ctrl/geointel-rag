@@ -157,7 +157,17 @@ def csv_bytes(columns, rows, report, review):
     return out.getvalue().encode()
 
 
-def tables(raw, report, review):
+def reviewed_rows(raw, report, review):
+    """Release only the two complete, independently reconciled chart arrays."""
+    if (
+        review["source_sha256"] != report["sha256"]
+        or review["source_url"] != report["url"]
+        or review["page"] != 34
+        or review["year"] != 2024
+        or review["station_columns"] != ["station", "annual_rainfall_mm", "rainy_days"]
+        or review["month_columns"] != ["month", "mean_rainfall_mm"]
+    ):
+        raise InsufficientData("Unexpected review source, period, page or units")
     verify_pdf(raw, report)
     with pymupdf.open(stream=raw, filetype="pdf") as doc:
         if len(doc) != report["pages"] or doc.needs_pass:
@@ -173,6 +183,11 @@ def tables(raw, report, review):
         stations, monthly = extract(page.get_text("words"))
     reconcile(stations, review["stations_sha256"])
     reconcile(monthly, review["months_sha256"])
+    return stations, monthly
+
+
+def tables(raw, report, review):
+    stations, monthly = reviewed_rows(raw, report, review)
     return {
         "annual-stations.csv": csv_bytes(
             review["station_columns"], stations, report, review
@@ -200,13 +215,6 @@ def run(data=DATA, *, fetch=False, check=False):
         or report["sha256"] != review["source_sha256"]
     ):
         raise InsufficientData("This report version has no matching review")
-    if (
-        review["page"] != 34
-        or review["year"] != 2024
-        or review["station_columns"] != ["station", "annual_rainfall_mm", "rainy_days"]
-        or review["month_columns"] != ["month", "mean_rainfall_mm"]
-    ):
-        raise InsufficientData("Unexpected review period, page or units")
     path = data / "raw" / (report["sha256"] + ".pdf")
     if path.is_symlink():
         raise InsufficientData("Refusing a symbolic link for the original")

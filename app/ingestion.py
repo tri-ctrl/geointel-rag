@@ -14,6 +14,9 @@ from psycopg.types.json import Jsonb
 from app import storage
 from app.provider import TransientProviderError, embed
 from app.security import db
+from tools.fcsc_rainfall import DATA, REVIEW, reviewed_rows
+
+CHART = json.loads((DATA / REVIEW).read_text())
 
 MAX_ATTEMPTS = 3
 MAX_PAGES = 300
@@ -22,6 +25,13 @@ MAX_CHUNKS = 512
 
 def sources():
     return json.loads(Path("data/sources.json").read_text())
+
+
+def rainfall_rows(raw, source, sha):
+    if (source, sha) != (CHART["source_url"], CHART["source_sha256"]):
+        return None
+    report = next(s for s in sources() if s["url"] == source and s["kind"] == "report")
+    return Jsonb(reviewed_rows(raw, report, CHART))
 
 
 def verify(source, raw):
@@ -103,6 +113,7 @@ def index(access, job_id, attempt, batches):
         if verify(job["source"], raw) != sha:
             raise HTTPException(400, "Stored object integrity check failed")
         rows = extract(raw)
+        chart = rainfall_rows(raw, job["source"], sha)
         stored = conn.execute(
             "SELECT page,part FROM chunks WHERE owner=%s AND tenant_id=%s AND workspace_id=%s AND sha=%s",
             (*access.params, sha),
@@ -119,9 +130,18 @@ def index(access, job_id, attempt, batches):
             vectors = embed([r[2] for r in batch], batches)
             for (page, part, body), v in zip(batch, vectors, strict=True):
                 conn.execute(
-                    """INSERT INTO chunks(owner,tenant_id,workspace_id,source,sha,page,part,body,embedding)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::vector) ON CONFLICT DO NOTHING""",
-                    (*access.params, job["source"], sha, page, part, body, str(v)),
+                    """INSERT INTO chunks(owner,tenant_id,workspace_id,source,sha,page,part,body,embedding,rainfall)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::vector,%s) ON CONFLICT DO NOTHING""",
+                    (
+                        *access.params,
+                        job["source"],
+                        sha,
+                        page,
+                        part,
+                        body,
+                        str(v),
+                        chart if (page, part) == (CHART["page"], 0) else None,
+                    ),
                 )
         conn.execute(
             """UPDATE ingestion_jobs SET status='COMPLETED',updated_at=clock_timestamp(),

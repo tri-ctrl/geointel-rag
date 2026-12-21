@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoIntel AI | UAE Flood &amp; Urban Resilience</title>
-<style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath fill='%2380e5dc' d='M14 2 26 14 14 26 2 14Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
+<style nonce="__CSP_NONCE__">
 * { box-sizing:border-box }
 :root { color-scheme:dark; --teal:#80e5dc; --muted:#b6ced9; --amber:#ffd698; --line:#ffffff26 }
 body {
@@ -48,12 +50,24 @@ nav button { text-align:left; font-size:14px; border-color:transparent; backgrou
 .toolbar { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0 }
 .toolbar .primary { flex:1 }
 .map {
-  display:grid; place-items:center; min-height:clamp(300px,41vh,520px); text-align:center; padding:22px; margin:22px 0;
+  position:relative; display:grid; place-items:center; height:clamp(300px,41vh,520px); text-align:center; padding:22px; margin:12px 0;
   border-radius:14px; border:1px solid var(--line);
   background:linear-gradient(#ffffff08 1px,transparent 1px), linear-gradient(90deg,#ffffff08 1px,transparent 1px),#0b2535;
   background-size:32px 32px;
 }
 .map svg { color:var(--teal); margin-bottom:12px }
+#stationMap { position:absolute; inset:0; border-radius:inherit; text-align:left }
+#mapNotice { pointer-events:none; position:relative; max-width:80% }
+#stationMap canvas:focus-visible { outline-offset:-4px }
+#stationMap .maplibregl-ctrl-group button { color:#122431; min-height:38px; width:38px }
+#mapFilters:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px }
+#mapFilters label { flex:1; min-width:min(155px,100%); margin:0; font-size:14px }
+#mapFilters input { margin-top:4px; color-scheme:dark }
+#loadMap { flex:1 1 160px }
+#clearMap,#resetMap { flex:1 0 auto }
+#stationList { max-height:240px; overflow:auto }
+#mapCredit { font-size:13px; margin-top:8px }
+#mapBounds { font-variant-numeric:tabular-nums; display:block }
 .tile { border:1px solid var(--line); border-radius:12px; background:#07172633; padding:15px; margin:10px 0 }
 .layer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px }
 .tile :last-child, p:last-child { margin-bottom:0 }
@@ -109,25 +123,38 @@ footer { padding:0 28px 20px }
     <h3>Knowledge scope</h3>
     <p>UAE government sources</p>
     <h3>Study period</h3>
-    <p class="muted">Specify the period in your question. Date filters are unavailable.</p>
+    <p class="muted">Map dates filter station records only. Include a period in your research question.</p>
   </aside>
   <article class="glass">
     <section id="research">
       <div class="eyebrow">Spatial intelligence / Research</div>
       <h1>Explore flood evidence</h1>
       <p class="muted">Check rainfall records against their source pages and reporting periods.</p>
-      <div class="map">
-        <div>
+      <div id="mapFilters" hidden>
+        <label>From<input type="date" id="mapFrom"></label>
+        <label>Through<input type="date" id="mapTo"></label>
+      </div>
+      <div class="toolbar">
+        <button id="loadMap" class="primary">Open station map</button>
+        <button id="resetMap" hidden>Full extent</button>
+        <button id="clearMap" hidden>Clear map</button>
+      </div>
+      <div id="mapStatus" role="status"></div>
+      <div class="map" id="mapFrame">
+        <div id="stationMap" aria-label="Station locations" hidden></div>
+        <div id="mapNotice">
           <svg width="52" height="52" viewBox="0 0 48 48" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round">
             <path d="M4 15 24 5 44 15 24 25Z M4 24 24 34 44 24 M4 33 24 43 44 33"/>
           </svg>
-          <h2>Map workspace</h2>
-          <p class="status">INSUFFICIENT_DATA</p>
-          <p class="muted">No verified GIS layers loaded.</p>
+          <h2 id="mapTitle">Map workspace</h2>
+          <p class="muted" id="mapHint">Open the map to check station availability in your workspace.</p>
         </div>
       </div>
+      <small id="mapBounds"></small>
+      <p id="mapCredit" class="muted"></p>
+      <div id="stationList" hidden></div>
       <h2 class="eyebrow">Layer inventory</h2>
-      <div class="tile layer">Weather stations <span class="status">Pending ingestion</span></div>
+      <div class="tile layer">Weather stations <span class="status" id="stationState">No layer loaded</span></div>
       <div class="tile layer">Observed flood extent <span class="status">Not acquired</span></div>
       <div class="tile layer">Drainage network <span class="status">Not acquired</span></div>
     </section>
@@ -167,7 +194,12 @@ footer { padding:0 28px 20px }
     </section>
     <section id="evaluation" hidden>
       <h1>RAG evaluation</h1>
-      <p class="tile muted">No evaluation runs. Retrieval quality and citation accuracy have not been measured.</p>
+      <p class="muted">Review citation checks for your last 100 queries in this workspace.</p>
+      <button id="evaluationButton">Refresh citation checks</button>
+      <div id="evaluationStatus" role="status"></div>
+      <div id="checks" class="tile">Refresh to view citation checks.</div>
+      <p class="muted">Hybrid search combines keywords and embeddings. Each cited passage must match a retrieved source. Rainfall rows also require a verified chart.</p>
+      <small>Check relevance and interpretation against the original page. These counts do not measure answer accuracy.</small>
     </section>
   </article>
   <aside class="glass" aria-label="Research assistant">
@@ -187,8 +219,9 @@ footer { padding:0 28px 20px }
   </aside>
 </main>
 <footer>Annual and monthly rainfall cannot establish event flood depth, inundation extent or future flood probability.</footer>
-<script type="module">
+<script type="module" nonce="__CSP_NONCE__">
 import Keycloak from '/vendor/keycloak.js';
+import {stationMap} from '/vendor/map.mjs';
 const $ = id => document.getElementById(id);
 const reports = new Map();
 let session = new AbortController();
@@ -216,6 +249,7 @@ for (const button of document.querySelectorAll('nav button')) {
       section.hidden = section.id !== button.dataset.page;
     }
     const heading = $(button.dataset.page).querySelector('h1');
+    if (button.dataset.page === 'research') mapView.resize();
     heading.tabIndex = -1;
     heading.focus();
   };
@@ -231,6 +265,11 @@ async function registry() {
       const tile = append($('registry'), 'div', '', 'tile');
       link(tile, row.title, row.url);
       append(tile, 'p', row.status);
+      if (row.id === 'fgic-aws-50') {
+        append(tile, 'p', row.publisher + ' · ' + row.crs, 'muted');
+        append(tile, 'p', 'Published date range ' + row.metadata.time_extent.join(' – ') + ' · Metadata only', 'muted');
+        link(tile, 'FGIC reuse terms', row.terms_url);
+      }
       if (row.kind === 'report' && row.sha256) {
         reports.set(row.url, row);
         append($('source'), 'option', row.title).value = row.url;
@@ -245,7 +284,8 @@ async function registry() {
 }
 registry();
 
-const actions = {ask:'askStatus', historyButton:'historyStatus', upload:'uploadStatus'};
+const actions = {ask:'askStatus', historyButton:'historyStatus', upload:'uploadStatus', evaluationButton:'evaluationStatus', loadMap:'mapStatus'};
+const mapView = stationMap(run, () => session.signal);
 function clearResults() {
   $('answer').textContent = 'No query submitted.';
   $('evidence').textContent = 'No retrieved sources.';
@@ -254,6 +294,7 @@ function clearResults() {
 
 function resetSession() {
   session.abort();
+  mapView.clear();
   session = new AbortController();
   for (const [button, status] of Object.entries(actions)) {
     $(button).disabled = false;
@@ -267,6 +308,7 @@ function resetSession() {
   $('retryJob').removeAttribute('data-id');
   $('usage').textContent = 'Refresh history to view reported tokens.';
   $('runs').textContent = 'Refresh to view your recent queries.';
+  $('checks').textContent = 'Refresh to view citation checks.';
   clearResults();
 }
 const home = location.origin + '/';
@@ -478,13 +520,33 @@ $('ask').onclick = () => run('ask', 'Searching your evidence…', async request 
   for (const item of result.evidence) {
     const details = append($('evidence'), 'details', '');
     const report = reports.get(item.source);
-    append(details, 'summary', '[' + item.id + '] Page ' + item.page);
+    const cited = metrics?.cited_ids?.includes(item.id);
+    append(details, 'summary', '[' + item.id + '] Page ' + item.page + (cited ? ' · Cited' : ''));
     if (report && report.sha256 === item.sha) {
       link(details, report.title, report.url + '#page=' + item.page);
       append(details, 'p', report.publisher);
       if (item.page === 34) append(details, 'p', report.observation_period);
     }
     append(details, 'p', item.body, 'excerpt').tabIndex = 0;
+  }
+  if (metrics?.citation_status === 'rejected') return 'The response failed citation checks. Review the retrieved pages.';
+  if (metrics?.citation_status === 'abstained') return 'The retrieved sources could not support an answer.';
+});
+
+$('evaluationButton').onclick = () => run('evaluationButton', 'Loading citation checks…', async request => {
+  const checks = $('checks');
+  checks.replaceChildren();
+  const rows = await request('/history');
+  const statuses = rows.filter(r => r.status === 'COMPLETED' && r.metrics?.retrieval_method === 'hybrid')
+    .map(r => r.metrics.citation_status);
+  if (!statuses.length) {
+    checks.textContent = 'No hybrid queries to evaluate in this workspace.';
+    return;
+  }
+  for (const [key, label] of [['validated','Citations checked'], ['rejected','Rejected responses'], ['abstained','Insufficient evidence']]) {
+    const row = append(checks, 'div', '', 'layer');
+    append(row, 'span', label);
+    append(row, 'strong', String(statuses.filter(status => status === key).length));
   }
 });
 

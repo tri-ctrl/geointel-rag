@@ -4,6 +4,10 @@
 !app/*.html
 !data/sources.json
 !tools/keycloak_sdk.py
+!tools/maplibre_sdk.py
+!app/*.mjs
+!tools/fcsc_rainfall.py
+!data/reviews/fcsc-rainfall-2024.json
 !migrations/**/*.py
 !migrations/*.py
 !alembic.ini

@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
 
 from app import storage, worker
@@ -27,7 +28,7 @@ SELECT = f"SELECT {FIELDS} FROM ingestion_jobs WHERE owner=%s AND tenant_id=%s A
 def schedule(job_id):
     try:
         worker.ingest.delay(str(job_id))
-    except (OperationalError, OSError):
+    except (OperationalError, OSError, RedisError):
         # The committed QUEUED row is also picked up by periodic recovery.
         pass
 

@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import math
 import os
+import re
 import time
 import unittest
 from contextlib import contextmanager
@@ -17,7 +19,19 @@ import pymupdf
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from app import ingestion, jobs, main, provider, security, storage
+from app import (
+    citations,
+    gis,
+    ingestion,
+    jobs,
+    main,
+    provider,
+    retrieval,
+    security,
+    storage,
+)
+from tests.evaluate import dataset
+from tools import fgic
 
 SUB_A = "d4da2566-ad7f-45c3-9b5a-79d630c6f101"
 SUB_B = "d4da2566-ad7f-45c3-9b5a-79d630c6f102"
@@ -86,7 +100,7 @@ class ApiTest(unittest.TestCase):
 
         self.enterContext(patch.object(security, "connect", side_effect=temporary_db))
         self.database = self.enterContext(patch.object(main, "db", wraps=security.db))
-        self.schedule = self.enterContext(patch.object(jobs, "schedule"))
+        self.schedule = self.enterContext(patch.object(jobs.worker.ingest, "delay"))
         self.store = self.enterContext(patch.object(storage, "store"))
         self.read = self.enterContext(
             patch.object(storage, "read", side_effect=lambda *_: PDF.read_bytes())
@@ -119,11 +133,13 @@ class ApiTest(unittest.TestCase):
             self.api.get("/jobs/" + job["id"], headers=auth).raise_for_status().json()
         )
 
-    def ask(self, auth):
+    def ask(
+        self, auth, question="What annual rainfall did Dubai Airport report in 2024?"
+    ):
         return self.api.post(
             "/query?owner=analyst-a",
             headers=auth,
-            json={"question": "Is there evidence of inundation?", "user": "analyst-a"},
+            json={"question": question, "user": "analyst-a"},
         )
 
     def history(self, auth):
@@ -135,6 +151,7 @@ class ApiTest(unittest.TestCase):
     def check_denial(self, auth, status):
         for response in (
             self.api.get("/history", headers=auth),
+            self.api.post("/gis/stations", headers=auth, json={}),
             self.ask(auth),
             self.upload(auth, b""),
         ):
@@ -193,6 +210,31 @@ class ApiTest(unittest.TestCase):
         )
         self.check_denial(self.a, 503)
 
+    def test_sign_in_page_security_and_public_configuration(self):
+        first = self.api.get("/")
+        second = self.api.get("/")
+        policy = first.headers["content-security-policy"]
+        self.assertIn("frame-ancestors 'none'", policy)
+        self.assertIn("default-src 'none'", policy)
+        self.assertIn("base-uri 'none'", policy)
+        self.assertNotIn("unsafe-inline", policy)
+        self.assertNotIn("unsafe-eval", policy)
+        nonce = re.search(r"script-src 'nonce-([^']+)'", policy)[1]
+        self.assertEqual(first.text.count(f'nonce="{nonce}"'), 2)
+        self.assertNotIn(nonce, second.text)
+        self.assertEqual(first.headers["cache-control"], "no-store")
+        self.assertEqual(first.headers["referrer-policy"], "no-referrer")
+        self.assertEqual(first.headers["x-frame-options"], "DENY")
+        self.assertEqual(first.headers["x-content-type-options"], "nosniff")
+        self.assertIn("clipboard-read=()", first.headers["permissions-policy"])
+        self.assertNotIn('type="password"', first.text)
+        config = self.api.get("/auth/config").json()
+        self.assertEqual(set(config), {"url", "realm", "clientId"})
+        self.assertEqual(config["clientId"], security.CLIENT_ID)
+        self.assertEqual(
+            config["url"] + "/realms/" + config["realm"], os.environ["OIDC_ISSUER"]
+        )
+
     def test_denied_without_authentication_for_workspace_list(self):
         response = self.api.get("/workspaces")
         self.assertEqual(response.status_code, 401)
@@ -225,6 +267,143 @@ class ApiTest(unittest.TestCase):
             [(r["tenant_id"], r["workspace_id"]) for r in scopes.json()],
             [("development", "main"), ("development", "review")],
         )
+
+    def test_station_viewport_from_original_metadata_and_no_features(self):
+        for auth in (self.a, self.review, self.b, self.secondary):
+            response = self.api.post("/gis/stations", headers=auth, json={})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["cache-control"], "no-store")
+            data = response.json()
+            self.assertEqual(data["status"], "INSUFFICIENT_DATA")
+            self.assertEqual(
+                data["collection"], {"type": "FeatureCollection", "features": []}
+            )
+            self.assertIsNone(data["import"])
+            # Independent spherical Mercator inverse on the two published extent corners.
+            radius = 6378137
+            for i, (coord, projected) in enumerate(
+                zip(data["viewport"], gis.META["extent"], strict=True)
+            ):
+                radians = projected / radius
+                reference = math.atan(math.sinh(radians)) if i % 2 else radians
+                self.assertAlmostEqual(coord, math.degrees(reference), places=9)
+            filtered = (
+                self.api.post(
+                    "/gis/stations",
+                    headers=auth,
+                    json={
+                        "bbox": data["viewport"],
+                        "start": gis.FIRST.isoformat(),
+                        "end": gis.LAST.isoformat(),
+                    },
+                )
+                .raise_for_status()
+                .json()
+            )
+            self.assertEqual(filtered, data)
+            self.assertEqual(self.history(auth), [])
+        self.provider.embeddings.create.assert_not_called()
+        self.chat.assert_not_called()
+
+    def test_station_invalid_extent_dates_and_ownership_overrides(self):
+        bounds = self.api.post("/gis/stations", headers=self.a, json={}).json()[
+            "viewport"
+        ]
+        for payload in (
+            {"bbox": bounds[:2]},
+            {"bbox": list(reversed(bounds))},
+            {"bbox": bounds[:2] * 2},
+            {"bbox": gis.META["extent"]},
+            {"bbox": list(map(str, bounds))},
+            {"start": gis.LAST.isoformat(), "end": gis.FIRST.isoformat()},
+            {"start": gis.META["acquired_at"]},
+            {"end": None},
+            {"owner": "analyst-b"},
+            {"tenant_id": "secondary"},
+            {"workspace_id": "review"},
+        ):
+            response = self.api.post("/gis/stations", headers=self.a, json=payload)
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(response.headers["cache-control"], "no-store")
+        after = gis.META["acquired_at"][:10]
+        result = (
+            self.api.post(
+                "/gis/stations", headers=self.a, json={"start": after, "end": after}
+            )
+            .raise_for_status()
+            .json()
+        )
+        self.assertEqual(result["status"], "INSUFFICIENT_DATA")
+        self.assertIn("date range", result["reason"])
+
+    def test_station_policies_no_application_or_dispatch_writes(self):
+        with security.db(self.access(self.a)) as conn:
+            for table in ("station_imports", "station_features"):
+                row = conn.execute(
+                    """SELECT relrowsecurity AND relforcerowsecurity AND row_security_active(oid) AS restricted,
+                    has_table_privilege('geo_app',oid,'INSERT,UPDATE,DELETE,TRUNCATE') AS writable,
+                    has_table_privilege('geo_dispatch',oid,'SELECT,INSERT,UPDATE,DELETE') AS dispatch
+                    FROM pg_class WHERE oid=%s::regclass""",
+                    (table,),
+                ).fetchone()
+                self.assertEqual(
+                    row, {"restricted": True, "writable": False, "dispatch": False}
+                )
+            self.assertIn(
+                "USING gist",
+                conn.execute(
+                    "SELECT indexdef FROM pg_indexes WHERE indexname='station_area'"
+                ).fetchone()["indexdef"],
+            )
+            self.assertEqual(
+                conn.execute("SELECT count(*) AS n FROM station_features").fetchone()[
+                    "n"
+                ],
+                0,
+            )
+
+    def test_station_permission_gate_precedes_network_and_database(self):
+        with (
+            patch.object(fgic, "APPROVAL", Path("/nonexistent")),
+            patch("sys.argv", ["fgic", "--acquire"]),
+            patch.object(fgic, "publish") as publish,
+            patch.object(fgic, "fetch") as fetch,
+            patch.object(fgic.os, "umask"),
+        ):
+            with self.assertRaisesRegex(ValueError, "Written FGIC authorization"):
+                fgic.main()
+            publish.assert_not_called()
+            fetch.assert_not_called()
+
+    @unittest.skipUnless(
+        (fgic.RAW / (gis.META["sha256"] + ".json")).is_file(),
+        "Mount the original FGIC layer metadata",
+    )
+    def test_station_original_metadata_integrity_and_incomplete_pages(self):
+        raw = (fgic.RAW / (gis.META["sha256"] + ".json")).read_bytes()
+        info = fgic.validate_metadata(raw)
+        self.assertEqual(
+            [fgic.day(t) for t in info["timeInfo"]["timeExtent"]], [gis.FIRST, gis.LAST]
+        )
+        with self.assertRaises(ValueError):
+            fgic.validate_metadata(raw[:-1])
+        with self.assertRaises(ValueError):
+            fgic.day(None)
+        with self.assertRaisesRegex(ValueError, "CRS"):
+            fgic.parse_page(
+                {
+                    "geometryType": info["geometryType"],
+                    "spatialReference": info["extent"]["spatialReference"],
+                },
+                [],
+                [],
+            )
+        with self.assertRaisesRegex(ValueError, "Partial"):
+            fgic.parse_page(
+                {"geometryType": info["geometryType"], "exceededTransferLimit": True},
+                [],
+                [],
+            )
 
     def test_same_subject_history_split_and_unfiltered_rls(self):
         for own, other in ((self.a, self.review), (self.b, self.secondary)):
@@ -493,6 +672,196 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.api.get("/usage", headers=self.review).json(), [])
         self.assertIn("generation_ms", self.history(self.a)[0]["metrics"])
 
+    @requires_report
+    @patch.dict(os.environ, OPENAI_API_KEY="mock", FCSC_PROVIDER_ALLOWED="true")
+    def test_lexical_search_rank_fusion_and_scope(self):
+        self.index_upload(self.a, PDF.read_bytes())
+        access = self.access(self.a)
+        with security.db(access) as conn:
+            hits = retrieval.full_text(conn, access, ["rainfall"])
+            self.assertEqual(hits[0]["page"], ingestion.CHART["page"])
+            self.assertEqual(retrieval.full_text(conn, access, []), [])
+            self.assertTrue(
+                conn.execute(
+                    "SELECT to_regclass('chunks_search_gin') AS idx"
+                ).fetchone()["idx"]
+            )
+            candidates = conn.execute(
+                "SELECT id FROM chunks ORDER BY id LIMIT 2"
+            ).fetchall()
+            first, second = candidates
+            ranked = retrieval.fuse([first, second, second], [second])
+            self.assertEqual([row for row, _ in ranked], [second, first])
+            self.assertAlmostEqual(
+                ranked[0][1], 1 / (retrieval.RRF_K + 2) + 1 / (retrieval.RRF_K + 1)
+            )
+        # Identical vector distances put this page beyond the vector candidate limit.
+        result = self.ask(self.a).raise_for_status().json()
+        self.assertEqual(result["evidence"][0]["id"], hits[0]["id"])
+        self.assertEqual(result["metrics"]["retrieval_method"], "hybrid")
+        self.assertEqual(
+            len({item["id"] for item in result["evidence"]}), retrieval.LIMIT
+        )
+        for auth in (self.review, self.b, self.secondary):
+            other = self.access(auth)
+            with security.db(other) as conn:
+                self.assertEqual(retrieval.full_text(conn, other, ["rainfall"]), [])
+                self.assertEqual(retrieval.full_text(conn, access, ["rainfall"]), [])
+
+    @requires_report
+    @patch.dict(os.environ, OPENAI_API_KEY="mock", FCSC_PROVIDER_ALLOWED="true")
+    def test_validated_station_month_and_private_history(self):
+        raw = PDF.read_bytes()
+        self.index_upload(self.a, raw)
+        hit = self.conn.execute(
+            "SELECT * FROM chunks WHERE rainfall IS NOT NULL"
+        ).fetchone()
+        stations, months = hit["rainfall"]
+        name, mm, days = next(
+            station for station in stations if station[0] == "Dubai Airport"
+        )
+        month, mean = next(row for row in months if row[0] == "April")
+        question = f"Give 2024 annual rainfall for {name} and the separate {month} monthly mean."
+        options = citations.chart_rows(hit["rainfall"])
+        claims = [
+            {"id": hit["id"], "row": k}
+            for k, v in options.items()
+            if v.get("label") in (name, month)
+        ]
+        self.chat.return_value.choices[0].message.content = json.dumps(
+            {"claims": claims}
+        )
+        response = self.ask(self.a, question).raise_for_status()
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        result = response.json()
+        self.assertEqual(result["metrics"]["citation_status"], "validated")
+        self.assertEqual(result["metrics"]["cited_ids"], [hit["id"]])
+        self.assertIn(
+            f"{name} · 2024 annual rainfall {mm} mm, {days} rainy days.",
+            result["answer"],
+        )
+        self.assertIn(f"{month} 2024 · mean rainfall {mean} mm.", result["answer"])
+        self.assertEqual(result["answer"].count(f"[{hit['id']}]"), 2)
+        self.assertNotIn("rainfall", result["evidence"][0])
+        self.assertEqual(self.history(self.a)[0]["metrics"], result["metrics"])
+        self.assertEqual(self.history(self.b), [])
+        self.assertEqual(self.history(self.review), [])
+        self.assertEqual(self.history(self.secondary), [])
+        # The same two genuine rows cannot support a station-specific monthly value.
+        ambiguous = (
+            self.ask(self.a, f"What was the {month} rainfall at {name}?")
+            .raise_for_status()
+            .json()
+        )
+        self.assertEqual(ambiguous["answer"], "INSUFFICIENT_DATA")
+        self.assertEqual(ambiguous["metrics"]["cited_ids"], [])
+
+    @requires_report
+    @patch.dict(os.environ, OPENAI_API_KEY="mock", FCSC_PROVIDER_ALLOWED="true")
+    def test_all_reviewed_rainfall_rows_round_trip_with_retrieved_id(self):
+        self.index_upload(self.a, PDF.read_bytes())
+        hit = self.conn.execute(
+            "SELECT id,page,rainfall FROM chunks WHERE rainfall IS NOT NULL"
+        ).fetchone()
+        self.assertEqual(hit["page"], ingestion.CHART["page"])
+        stations, months = hit["rainfall"]
+        claims = [
+            {"id": hit["id"], "row": k}
+            for k, row in citations.chart_rows(hit["rainfall"]).items()
+            if row["kind"] != "overview"
+        ]
+        self.chat.return_value.choices[0].message.content = json.dumps(
+            {"claims": claims}
+        )
+        result = (
+            self.ask(
+                self.a,
+                "Give all 2024 annual station rainfall, rainy days and monthly means.",
+            )
+            .raise_for_status()
+            .json()
+        )
+        self.assertIn(
+            (hit["id"], hit["page"]), [(e["id"], e["page"]) for e in result["evidence"]]
+        )
+        year = ingestion.CHART["year"]
+        expected = [
+            *(
+                f"{name} · {year} annual rainfall {mm} mm, {days} rainy days."
+                for name, mm, days in stations
+            ),
+            *(f"{month} {year} · mean rainfall {mm} mm." for month, mm in months),
+        ]
+        self.assertEqual(
+            result["answer"].removeprefix("FCSC · ").splitlines(),
+            [f"{text} [{hit['id']}]" for text in expected],
+        )
+
+    @requires_report
+    @patch.dict(os.environ, OPENAI_API_KEY="mock", FCSC_PROVIDER_ALLOWED="true")
+    def test_invalid_foreign_and_partial_citations_are_never_published(self):
+        raw = PDF.read_bytes()
+        hits = []
+        for auth in (self.a, self.secondary):
+            self.index_upload(auth, raw)
+            hits.append(
+                self.conn.execute(
+                    "SELECT * FROM chunks WHERE rainfall IS NOT NULL"
+                ).fetchone()
+            )
+        own, foreign = hits
+        options = citations.chart_rows(own["rainfall"])
+        station = next(
+            k for k, v in options.items() if v.get("label") == "Dubai Airport"
+        )
+        correct = {"id": own["id"], "row": station}
+        for payload in (
+            "unverified output",
+            json.dumps({"claims": [correct, {**correct, "id": foreign["id"]}]}),
+            json.dumps({"claims": [{**correct, "row": True}]}),
+            json.dumps({"claims": [{**correct, "row": len(options) + 1}]}),
+            json.dumps({"claims": [{**correct, "row": 1}]}),
+            json.dumps({"claims": [{**correct, "extra": "unverified output"}]}),
+            json.dumps({"claims": [{"id": own["id"], "quote": own["body"][:60]}]}),
+        ):
+            self.chat.return_value.choices[0].message.content = payload
+            result = self.ask(self.a).raise_for_status().json()
+            self.assertEqual(result["answer"], "INSUFFICIENT_DATA")
+            self.assertEqual(result["metrics"]["citation_status"], "rejected")
+            self.assertEqual(result["metrics"]["cited_ids"], [])
+        self.assertTrue(
+            all(row["answer"] == "INSUFFICIENT_DATA" for row in self.history(self.a))
+        )
+        self.assertEqual(self.history(self.secondary), [])
+        for field in ("source", "sha"):
+            self.assertEqual(citations.prepare([{**own, field: ""}]), ([], {}))
+        for malformed in (None, [], [own["rainfall"][0][:-1], own["rainfall"][1]]):
+            self.assertEqual(citations.prepare([{**own, "rainfall": malformed}])[1], {})
+
+    @requires_report
+    @patch.dict(os.environ, OPENAI_API_KEY="mock", FCSC_PROVIDER_ALLOWED="true")
+    def test_report_guards_and_exact_quote(self):
+        self.index_upload(self.a, PDF.read_bytes())
+        pages = {r["page"]: r for r in self.conn.execute("SELECT * FROM chunks")}
+        cases = dataset(REPORT, {n: r["body"] for n, r in pages.items()})
+        for case in cases:
+            self.assertEqual(citations.unsupported(case["question"]), not case["pages"])
+            if not case["pages"]:
+                result = self.ask(self.a, case["question"]).raise_for_status().json()
+                self.assertEqual(result["answer"], "INSUFFICIENT_DATA")
+                self.assertEqual(result["metrics"]["citation_status"], "abstained")
+        self.chat.assert_not_called()
+        hit = pages[37]
+        quote = "Number of Marine Reserves"
+        question = "Which heading covers marine reserves?"
+        for selected, status in ((quote, "validated"), (question, "rejected")):
+            self.chat.return_value.choices[0].message.content = json.dumps(
+                {"claims": [{"id": hit["id"], "quote": selected}]}
+            )
+            result = self.ask(self.a, question).raise_for_status().json()
+            self.assertEqual(result["metrics"]["citation_status"], status)
+            self.assertEqual(quote in result["answer"], status == "validated")
+
     def test_upload_size_limit_before_storage(self):
         self.assertEqual(
             self.upload(self.a, b"%PDF" + bytes(storage.MAX_BYTES)).status_code, 413
@@ -508,3 +877,41 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.upload(self.a, PDF.read_bytes()).status_code, 503)
         self.schedule.assert_not_called()
         self.assertEqual(self.api.get("/jobs", headers=self.a).json(), [])
+
+    @requires_report
+    def test_extraction_limits_before_embedding(self):
+        for setting in ("MAX_PAGES", "MAX_CHUNKS"):
+            with (
+                self.subTest(setting=setting),
+                patch.object(ingestion, setting, 1),
+                self.assertRaises(main.HTTPException) as failure,
+            ):
+                ingestion.extract(PDF.read_bytes())
+            self.assertEqual(failure.exception.status_code, 400)
+        self.provider.embeddings.create.assert_not_called()
+
+    @requires_report
+    def test_abandoned_claim_and_replay(self):
+        raw = PDF.read_bytes()
+        job = self.upload(self.a, raw).json()
+        access = self.access(self.a)
+        job_id = UUID(job["id"])
+        self.assertEqual(ingestion.claim(access, job_id), 1)
+        self.assertIsNone(ingestion.claim(access, job_id))
+        self.conn.execute("UPDATE ingestion_jobs SET available_at=now()")
+        self.assertEqual(ingestion.claim(access, job_id), 2)
+        ingestion.index(access, job_id, 1, [])
+        self.read.assert_not_called()
+        self.assertEqual(
+            self.api.get("/jobs/" + job["id"], headers=self.a).json()["status"],
+            "RUNNING",
+        )
+
+    @requires_report
+    def test_broker_failure_leaves_work_for_recovery(self):
+        self.schedule.side_effect = jobs.OperationalError("offline")
+        submitted = self.upload(self.a, PDF.read_bytes()).raise_for_status().json()
+        self.schedule.assert_called_once_with(submitted["id"])
+        job = self.api.get("/jobs/" + submitted["id"], headers=self.a).json()
+        self.assertEqual(job["status"], "QUEUED")
+        self.assertEqual(job["attempts"], 0)

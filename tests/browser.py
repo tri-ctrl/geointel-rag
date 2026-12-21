@@ -61,8 +61,15 @@ def sign_in(page, origin, issuer, name):
 def audit(tokens, mode):
     """Do not expose access tokens in arguments, environment or files."""
     command = ["docker", "compose", "run", "--rm", "--no-deps", "-T"]
-    if mode != "live":
+    evaluation = mode in ("baseline", "evaluate", "evaluate-indexed")
+    module = "tests.storage_probe" if mode == "storage" else "tests.live_report"
+    if mode not in ("live", "evaluate-indexed"):
         command.extend(["-e", "OPENAI_API_KEY=", "-e", "FCSC_PROVIDER_ALLOWED=false"])
+    if evaluation:
+        module = "tests.evaluate"
+        command.extend(["-v", f"{Path.cwd()}/data/reviews:/srv/data/reviews:ro"])
+        if mode != "evaluate-indexed":
+            command.extend(["-e", "PGDATABASE=geo003_test"])
     command.extend(
         [
             "-v",
@@ -72,10 +79,14 @@ def audit(tokens, mode):
             "api",
             "python",
             "-m",
-            "tests.live_report",
+            module,
         ]
     )
-    if mode != "live":
+    if mode == "baseline":
+        command.append("--baseline-only")
+    elif mode == "evaluate-indexed":
+        command.append("--indexed")
+    elif mode not in {"live", "storage", "evaluate"}:
         command.append("--" + mode)
     subprocess.run(command, input=json.dumps(tokens), text=True, check=True)
 
@@ -136,6 +147,8 @@ def indexed_check(page, captures, second):
     for group in re.findall(r"\[([^\]]*)\]", result["answer"]):
         references.update(int(n) for n in group.split(","))
     assert references and references <= {e["id"] for e in result["evidence"]}
+    assert set(result["metrics"]["cited_ids"]) == references
+    assert result["metrics"]["citation_status"] == "validated"
     cited_rainfall = False
     for i, item in enumerate(result["evidence"]):
         assert item["sha"] == report["sha256"] and item["source"] == report["url"]
@@ -143,6 +156,7 @@ def indexed_check(page, captures, second):
         expect(details.nth(i).locator("a")).to_have_attribute("href", link)
         print("Retrieved", item["id"], link)
         if item["page"] == 34 and item["id"] in references:
+            expect(details.nth(i).locator("summary")).to_contain_text("Cited")
             details.nth(i).locator("summary").click()
             expect(details.nth(i).locator(".excerpt")).to_have_text(item["body"])
             capture("cited-rainfall")
@@ -184,6 +198,7 @@ def check_denials(page, origin, token, tenant, workspace):
     }
     for result in (
         page.request.get(origin + "/history", headers=headers),
+        page.request.post(origin + "/gis/stations", headers=headers, data={}),
         page.request.post(
             origin + "/query", headers=headers, data={"question": "Access check"}
         ),
@@ -204,6 +219,85 @@ def check_denials(page, origin, token, tenant, workspace):
         assert result.headers.get("cache-control") == "no-store"
 
 
+def check_map(page, captures):
+    """Exercise the actual local renderer, including its worker and authorization."""
+    page.click('[data-page="research"]')
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    with page.expect_response("**/gis/stations") as initial:
+        page.click("#loadMap")
+    response = initial.value
+    assert response.ok and response.headers["cache-control"] == "no-store"
+    data = response.json()
+    assert data["source"]["id"] == "fgic-aws-50"
+    expect(page.locator("#mapCredit")).to_contain_text("FGIC", timeout=20000)
+    expect(page.locator("#stationMap canvas")).to_be_visible()
+    assert page.locator("#stationMap canvas").evaluate(
+        "node => !!node.getContext('webgl2')"
+    )
+    assert any(
+        worker.url.endswith("/vendor/maplibre/maplibre-gl-worker.mjs")
+        for worker in page.workers
+    )
+    if data["import"] is None:
+        assert (
+            data["status"] == "INSUFFICIENT_DATA" and not data["collection"]["features"]
+        )
+        expect(page.locator("#mapStatus")).to_contain_text("INSUFFICIENT_DATA")
+    expect(page.locator("#mapCredit a")).to_have_attribute(
+        "href", data["source"]["url"]
+    )
+    page.screenshot(path=captures / "stations-1440.png", full_page=True)
+    before = page.locator("#mapBounds").inner_text()
+    page.locator("#stationMap .maplibregl-ctrl-zoom-in").click()
+    expect(page.locator("#mapBounds")).not_to_have_text(before)
+    start, end = data["source"]["metadata"]["time_extent"]
+    page.fill("#mapFrom", end)
+    page.fill("#mapTo", start)
+    page.click("#loadMap")
+    expect(page.locator("#mapStatus")).to_contain_text("ordered date range")
+    page.fill("#mapFrom", start)
+    with page.expect_response("**/gis/stations") as filtered:
+        page.click("#loadMap")
+    body = filtered.value.request.post_data_json
+    assert filtered.value.ok and body["start"] == body["end"] == start
+    assert len(body["bbox"]) == 4 and body["bbox"] != data["viewport"]
+    page.click("#resetMap")
+    expect(page.locator("#mapTo")).to_have_value(end)
+    for width in (820, 390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("#loadMap").bounding_box()["height"] < 70
+        page.locator("#mapFrame").scroll_into_view_if_needed()
+        expect(page.locator("#stationMap canvas")).to_be_in_viewport()
+        page.screenshot(path=captures / f"stations-{width}.png")
+    page.select_option("#workspace", index=1)
+    expect(page.locator("#stationMap canvas")).to_have_count(0)
+    expect(page.locator("#mapFrom")).to_have_value("")
+    expect(page.locator("#mapCredit")).to_be_empty()
+    page.select_option("#workspace", index=0)
+    page.click("#loadMap")
+    expect(page.locator("#clearMap")).to_be_visible(timeout=20000)
+    page.click("#clearMap")
+    expect(page.locator("#stationMap canvas")).to_have_count(0)
+    expect(page.locator("#stationList")).to_be_empty()
+    print(
+        "MapLibre WebGL, local worker, FGIC attribution, map bounds, dates and session cleanup passed."
+    )
+
+
+def capture_layouts(page, captures, section):
+    for width in (1440, 820, 390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.locator("#ask").scroll_into_view_if_needed()
+        expect(page.locator("#ask")).to_be_in_viewport()
+        # Chrome can omit offscreen backdrop-filter layers in a full-page capture.
+        page.evaluate("window.scrollTo(0, 0)")
+        height = page.evaluate("document.documentElement.scrollHeight")
+        page.set_viewport_size({"width": width, "height": height})
+        page.screenshot(path=captures / f"{section}-{width}.png", full_page=True)
+
+
 def check_refresh(page, captures):
     """Advance only Chrome's clock, then verify a real refresh and scoped history."""
     original = history(page)
@@ -212,11 +306,36 @@ def check_refresh(page, captures):
         assert history(page) == original
     assert refresh.value.ok
     assert page.evaluate("localStorage.length + sessionStorage.length") == 0
+    page.click('[data-page="evaluation"]')
+    with page.expect_response("**/history") as response:
+        page.click("#evaluationButton")
+    assert (
+        response.value.ok and response.value.headers.get("cache-control") == "no-store"
+    )
+    completed = [
+        row["metrics"]["citation_status"]
+        for row in response.value.json()
+        if row["status"] == "COMPLETED"
+        and (row["metrics"] or {}).get("retrieval_method") == "hybrid"
+    ]
+    if completed:
+        expect(page.locator("#checks strong")).to_have_text(
+            [
+                str(completed.count(key))
+                for key in ("validated", "rejected", "abstained")
+            ]
+        )
+    else:
+        expect(page.locator("#checks")).to_contain_text("No hybrid queries")
+    capture_layouts(page, captures, "evaluation")
+    page.select_option("#workspace", index=1)
+    expect(page.locator("#checks")).to_have_text("Refresh to view citation checks.")
+    page.select_option("#workspace", index=0)
+    print(
+        "Scoped citation checks, workspace reset and responsive evaluation layouts passed."
+    )
     page.click('[data-page="research"]')
-    for width in (1440, 820, 390, 320):
-        page.set_viewport_size({"width": width, "height": 900})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.screenshot(path=captures / f"workspace-{width}.png", full_page=True)
+    capture_layouts(page, captures, "workspace")
     print("Access token refresh, private history and signed-in layouts passed.")
 
 
@@ -356,12 +475,15 @@ def check(mode):
             for page, name in zip(pages, ("analyst-a", "analyst-b"))
         }
         assert history(first).isdisjoint(history(second))
-        if mode == "browser":
+        if mode in ("browser", "map"):
             check_denials(first, origin, tokens["analyst-a"], "secondary", "main")
             check_denials(second, origin, tokens["analyst-b"], "development", "review")
             print(
-                "Cross-tenant and workspace denials passed on all three protected endpoints."
+                "Cross-tenant and workspace denials passed on all four protected endpoints."
             )
+        if mode == "map":
+            check_map(first, captures)
+        elif mode == "browser":
             first.click('[data-page="research"]')
             first.screenshot(
                 path=captures / "workspace.png",
@@ -390,6 +512,17 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     for mode, help_text in (
         ("local", "Read-only PDF and storage audit"),
+        ("map", "Verify local MapLibre and scoped station queries without model calls"),
+        ("baseline", "Measure the isolated vector baseline with local report TF-IDF"),
+        (
+            "evaluate",
+            "Compare vector and hybrid retrieval in the isolated test database",
+        ),
+        (
+            "evaluate-indexed",
+            "Compare using the verified private index and one billable question batch",
+        ),
+        ("storage", "Check a temporary verified PDF write and read in the app bucket"),
         ("verify-index", "Require a complete persistent index"),
         ("live", "Billable GEO-001 provider check"),
         ("indexed", "One billable browser query against an indexed library"),

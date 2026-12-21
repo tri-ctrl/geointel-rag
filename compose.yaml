@@ -14,7 +14,9 @@ x-runtime: &runtime
   S3_SECRET_KEY: ${S3_SECRET_KEY:?run python3 tools/setup_identity.py}
 services:
   db:
-    image: pgvector/pgvector:pg16
+    build:
+      context: .
+      dockerfile: Dockerfile.db
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set password}
       POSTGRES_DB: geo
@@ -83,11 +85,12 @@ services:
     environment:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
     entrypoint: ["/bin/sh", "-ec"]
+    # Each bucket needs its own writable volumes. Size the slot limit from free disk.
     command:
       - |
         umask 077
-        printf '{"identities":[{"name":"geointel","credentials":[{"accessKey":"geointel","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}' "$S3_SECRET_KEY" > /tmp/s3.json
-        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -master.volumeSizeLimitMB=256 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json
+        printf '{"identities":[{"name":"geointel","credentials":[{"accessKey":"geointel","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}' "$$S3_SECRET_KEY" > /tmp/s3.json
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -master.volumeSizeLimitMB=256 -volume.max=0 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json
     volumes: ["objects:/data"]
     tmpfs: ["/tmp"]
     healthcheck:
@@ -118,6 +121,13 @@ services:
       OIDC_ISSUER: *issuer
       OIDC_JWKS_URL: http://keycloak:8080/realms/geointel/protocol/openid-connect/certs
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/auth/config', timeout=2).close()"]
+      interval: 15s
+      start_period: 10s
+      start_interval: 2s
+      timeout: 4s
+      retries: 4
     depends_on:
       keycloak:
         condition: service_healthy

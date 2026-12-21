@@ -71,7 +71,11 @@ def check(*, local=False, verify_index=False):
                 api.get("/jobs/" + uploaded["id"], headers=a).raise_for_status().json()
             )
         if uploaded["status"] != "COMPLETED":
-            raise SystemExit("Indexing failed. " + uploaded["error"])
+            raise SystemExit(
+                "Indexing failed. "
+                + uploaded["error"]
+                + " Use Check indexing → Retry indexing after resolving the error."
+            )
         assert uploaded["sha256"] == report["sha256"]
         assert uploaded["chunks_processed"] == len(pages)
         if duplicate:
@@ -81,7 +85,11 @@ def check(*, local=False, verify_index=False):
             if prior:
                 assert not uploaded["embedding_batches"]
         print(
-            uploaded, "upload_ms", round((perf_counter() - start) * 1000, 2), flush=True
+            "Existing job" if duplicate else "New job",
+            uploaded,
+            "submit_to_status_ms",
+            round((perf_counter() - start) * 1000, 2),
+            flush=True,
         )
         chunks = check_storage(api, report, pages, require_index=True)
         for question, abstain in (
