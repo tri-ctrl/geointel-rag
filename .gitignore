@@ -2,8 +2,10 @@
 .env.*
 !.env.example
 .venv/
+.backups/
 __pycache__/
 .pytest_cache/
 .idea/
 data/raw/
 data/derived/
+data/offline/

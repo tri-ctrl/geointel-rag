@@ -17,7 +17,7 @@ def check():
     headers, access = sessions()["analyst-a"]
     # A separate key protects existing objects even if the report is already indexed.
     key = f"storage-checks/{uuid4()}/report.pdf"
-    with TestClient(app) as api, security.connect() as conn:
+    with TestClient(app) as api, security.direct_connection() as conn:
         report, path, _ = original(api)
         raw = path.read_bytes()
         sha = verify(report["url"], raw)

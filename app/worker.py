@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from psycopg.rows import dict_row
 
 from app.ingestion import process
+from app.provider import offline
 from app.security import Identity, Scope
 
 password = quote(os.environ["REDIS_PASSWORD"], safe="")
@@ -51,6 +52,8 @@ def dispatch_connection():
 
 @queue.task(name="geointel.ingest")
 def ingest(job_id):
+    if offline():
+        return
     key = UUID(job_id)
     with dispatch_connection() as conn:
         row = conn.execute(
@@ -73,6 +76,8 @@ def ingest(job_id):
 
 @queue.task(name="geointel.recover")
 def recover():
+    if offline():
+        return
     # Recover committed submissions even when the original broker publish failed.
     with dispatch_connection() as conn:
         rows = conn.execute(

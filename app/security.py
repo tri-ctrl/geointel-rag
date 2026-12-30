@@ -11,6 +11,7 @@ import psycopg
 from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 CLIENT_ID = "geointel-web"
 AUDIENCE = "geointel-api"
@@ -84,8 +85,42 @@ def identity(
     return verify_token(auth.credentials)
 
 
+# Only FastAPI opens a pool. Celery processes keep short, independent connections.
+pool: ConnectionPool | None = None
+
+
+@contextmanager
+def api_pool(size, timeout=1.5):
+    global pool
+    if pool is not None:
+        raise RuntimeError("API pool is already running")
+    with ConnectionPool(
+        "",
+        kwargs={
+            "row_factory": dict_row,
+            "connect_timeout": 3,
+            "application_name": "geointel-api",
+        },
+        min_size=1,
+        max_size=size,
+        max_waiting=size * 2,
+        timeout=timeout,
+        check=ConnectionPool.check_connection,
+        open=False,
+    ) as active:
+        pool = active
+        try:
+            yield active
+        finally:
+            pool = None
+
+
+def direct_connection():
+    return psycopg.connect("", row_factory=dict_row, connect_timeout=3)
+
+
 def connect():
-    return psycopg.connect("", row_factory=dict_row)
+    return pool.connection() if pool is not None else direct_connection()
 
 
 @contextmanager

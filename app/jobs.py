@@ -14,12 +14,14 @@ from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
 
-from app import storage, worker
+from app import operations, storage, worker
 from app.ingestion import verify
+from app.provider import require_online
 from app.security import Scope, db, scope
 
 router = APIRouter()
 Access = Annotated[Scope, Depends(scope)]
+IngestionAccess = Annotated[Scope, Depends(operations.quota("ingestion"))]
 FIELDS = """id, source, sha256, status, attempts, created_at, updated_at, error,
             chunks_processed, chunks_reused, embedding_batches"""
 SELECT = f"SELECT {FIELDS} FROM ingestion_jobs WHERE owner=%s AND tenant_id=%s AND workspace_id=%s"
@@ -35,8 +37,11 @@ def schedule(job_id):
 
 @router.post("/documents", status_code=202)
 def submit(
-    access: Access, file: Annotated[UploadFile, File()], source: Annotated[str, Form()]
+    access: IngestionAccess,
+    file: Annotated[UploadFile, File()],
+    source: Annotated[str, Form()],
 ):
+    require_online()
     raw = file.file.read(storage.MAX_BYTES + 1)
     sha = verify(source, raw)
     with db(access) as conn:
@@ -77,7 +82,8 @@ def status(job_id: UUID, access: Access):
 
 
 @router.post("/jobs/{job_id}/retry", status_code=202)
-def retry(job_id: UUID, access: Access):
+def retry(job_id: UUID, access: IngestionAccess):
+    require_online()
     with db(access) as conn:
         job = conn.execute(
             SELECT + " AND id=%s FOR UPDATE", (*access.params, job_id)

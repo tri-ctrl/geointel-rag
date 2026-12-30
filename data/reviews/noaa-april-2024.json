@@ -1,0 +1,115 @@
+{
+  "source_id": "noaa-ghcnh-stations",
+  "period": [
+    "2024-04-01",
+    "2024-04-30"
+  ],
+  "time_zone": "UTC",
+  "licenses": {
+    "ghcnh": {
+      "publisher": "National Centers for Environmental Information, NOAA, United States",
+      "terms": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc%3AC01688",
+      "license": "CC0-1.0",
+      "doi": "https://doi.org/10.25921/jp3d-3v19"
+    },
+    "homr": {
+      "publisher": "NOAA National Centers for Environmental Information, United States",
+      "terms": "https://www.ncei.noaa.gov/privacy",
+      "license": "Public domain NCEI station metadata. No third-party map content."
+    },
+    "awc": {
+      "publisher": "NOAA National Weather Service Aviation Weather Center, United States",
+      "terms": "https://www.weather.gov/disclaimer",
+      "license": "US public domain under the NWS notice. Attribute the source, indicate changes and avoid implied endorsement."
+    }
+  },
+  "coordinates": {
+    "ghcnh": "Latitude and longitude in decimal degrees. Survey datum unspecified. April 2024 station report metadata only.",
+    "homr": "Station latitude and longitude in decimal degrees with dated metadata. Survey datum unspecified.",
+    "awc": "GeoJSON longitude then latitude in decimal degrees, OGC:CRS84 under RFC 7946. Current snapshot. No effective date in this file."
+  },
+  "station_list_sha256": "ff451fafc8f251560029e9ed31ebf0f4d12a2ddd492516c0b166c3744cad182a",
+  "inventory_sha256": "11197a4835d0fafc991bd2aa9a14d4c3410f7a647f9c3cec06e4d46ca99a7b3b",
+  "country_codes_sha256": "dfc325c0f89cc6f95e03ed5d4155a78b644ad28b044017c76fcb709df104df7f",
+  "homr": {
+    "url": "https://www.ncei.noaa.gov/access/homr/services/station/search?country=UNITED%20ARAB%20EMIRATES&date=all",
+    "acquired_at": "2026-12-21T18:16:55Z",
+    "sha256": "ab5b43e94b711e07e36da3fc46520ba56bdcd20b3acf5cde3280ff09bce2b44c",
+    "bytes": 122060
+  },
+  "awc": {
+    "url": "https://aviationweather.gov/api/data/stationinfo?ids=OMAA,OMAD,OMAL,OMDB,OMDW,OMFJ,OMSJ&format=geojson",
+    "acquired_at": "2026-12-21T18:18:31Z",
+    "sha256": "ad5c4d61fd35242dc79ca77547741bca04ae7516574f4ba766282b3ff9f3816c",
+    "bytes": 1703
+  },
+  "ghcnh": {
+    "AEI0000OMAA": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMAA_2024.psv",
+      "acquired_at": "2026-12-21T18:15:15Z",
+      "sha256": "4162930575264acee3de99a8c221b6f40e6557e547867e8c293a0d29a8be5213",
+      "bytes": 6155362
+    },
+    "AEI0000OMAD": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMAD_2024.psv",
+      "acquired_at": "2026-12-21T18:15:51Z",
+      "sha256": "2cd879b28267d0211418aeed658244992e0689da7f6092bbf5c88a20572654ad",
+      "bytes": 5920922
+    },
+    "AEI0000OMAL": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMAL_2024.psv",
+      "acquired_at": "2026-12-21T18:15:55Z",
+      "sha256": "2cb5807da83c2356ad29c572cadc1571e3dd83ae458109f84cd7206f9c7a9921",
+      "bytes": 6184970
+    },
+    "AEI0000OMDB": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMDB_2024.psv",
+      "acquired_at": "2026-12-21T18:15:44Z",
+      "sha256": "bdee392448316a175f4391f3af4d2690021e74ea8c838ef86987b434414e7975",
+      "bytes": 7727816
+    },
+    "AEI0000OMDW": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMDW_2024.psv",
+      "acquired_at": "2026-12-21T18:15:35Z",
+      "sha256": "717d8a55f3ad400e98ca8ac0a65e59262da758096c741fc13f124b61e13551c8",
+      "bytes": 7695850
+    },
+    "AEI0000OMFJ": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMFJ_2024.psv",
+      "acquired_at": "2026-12-21T18:15:20Z",
+      "sha256": "54606b57edcae6414df6344886ba60a8db2b61211440cc3cb7b1c78d0a67909d",
+      "bytes": 12006438
+    },
+    "AEI0000OMSJ": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEI0000OMSJ_2024.psv",
+      "acquired_at": "2026-12-21T18:16:09Z",
+      "sha256": "35a1eb8cd3be53a15e881ee3d776a95c57728ae3a5f04f0b640ebd4e78490e4c",
+      "bytes": 7518845
+    },
+    "AEU041184-1": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEU041184-1_2024.psv",
+      "acquired_at": "2026-12-21T18:16:02Z",
+      "sha256": "1770b8d73b88c7fb1ba270fc6b9ca92f53e100757366285ea081e4516173255d",
+      "bytes": 5788243
+    },
+    "AEU041244-1": {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/2024/psv/GHCNh_AEU041244-1_2024.psv",
+      "acquired_at": "2026-12-21T18:15:39Z",
+      "sha256": "c9e4683b2cb4c6c97af31331016673fac5bf508b27165812d5cb845e00ce7338",
+      "bytes": 5864471
+    }
+  },
+  "accepted": [
+    "AEI0000OMAA",
+    "AEI0000OMAD",
+    "AEI0000OMAL",
+    "AEI0000OMFJ",
+    "AEI0000OMSJ"
+  ],
+  "excluded": {
+    "AEI0000OMDB": "AWC point differs from the historical position at three decimal places.",
+    "AEI0000OMDW": "No matching HOMR history, and AWC position discrepancy.",
+    "AEU041184-1": "HOMR record ends in 2011.",
+    "AEU041244-1": "HOMR record ends in 2004."
+  }
+}

@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from app import storage
-from app.provider import TransientProviderError, embed
+from app.provider import TransientProviderError, embed, offline
 from app.security import db
 from tools.fcsc_rainfall import DATA, REVIEW, reviewed_rows
 
@@ -152,6 +152,8 @@ def index(access, job_id, attempt, batches):
 
 
 def process(access, job_id):
+    if offline():
+        return
     attempt = claim(access, job_id)
     if not attempt:
         return

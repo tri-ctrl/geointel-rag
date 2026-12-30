@@ -17,7 +17,170 @@
   "units": "Page 34 rainfall in mm and rainy days in days",
   "status": "Original PDF verified by SHA-256. Page 34 covers annual station rainfall and monthly means. Check reuse terms before indexing."
 },
-{"title":"FCSC — Climate Statistics","url":"https://uaestat.fcsc.gov.ae/","kind":"catalog","status":"Rainfall indicators dataflow DF_CLIMATE_RAIN identified; export not verified."},
+{
+  "title": "UAE.Stat — Rainfall by weather station",
+  "kind": "catalog",
+  "id": "uaestat-rain-3.7.0",
+  "url": "https://uaestat.fcsc.gov.ae/vis?df%5Bag%5D=FCSA&df%5Bds%5D=FCSC-RDS&df%5Bid%5D=DF_CLIMATE_RAIN&df%5Bvs%5D=3.7.0&fs%5B0%5D=3%2Cy&snb=289",
+  "publisher": "Federal Competitiveness and Statistics Centre (FCSC), United Arab Emirates",
+  "source": "National Center of Meteorology (NCM)",
+  "terms_url": "https://uaestat.fcsc.gov.ae/Terms%26Conditions_en",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "crs": null,
+  "units": "Rainfall in mm and rainy days in days",
+  "observation_period": "Monthly 2016-01 through 2025-12, annual 2017 through 2025. Ajman rainfall totals missing for all months of 2021.",
+  "dataflow": "FCSA:DF_CLIMATE_RAIN(3.7.0)",
+  "observations": 2052,
+  "status": "CC BY 4.0 · FCSC / NCM. Evidence analytics uses 2,052 observations across eight stations. No coordinates or storm totals.",
+  "files": [
+    {
+      "url": "https://releaseeuaestat.fcsc.gov.ae/rest/data/FCSA,DF_CLIMATE_RAIN,3.7.0/all",
+      "acquired_at": "2026-12-21T12:04:34Z",
+      "sha256": "d2db9965a54bbb711fa52b67dca670501f1deaa73b29aaf267503824a80f78ab",
+      "bytes": 425040,
+      "accept": "application/vnd.sdmx.data+csv;version=2.0.0;labels=both"
+    }
+  ]
+},
+{
+  "title": "Ajman — Rain drainage network length",
+  "kind": "catalog",
+  "id": "the-length-of-the-rain-drainage-networks",
+  "url": "https://data.ajman.ae/explore/dataset/the-length-of-the-rain-drainage-networks/?flg=en-gb",
+  "publisher": "Municipality & Planning Department, Ajman, United Arab Emirates",
+  "terms_url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/the-length-of-the-rain-drainage-networks",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "crs": null,
+  "units": "km",
+  "observation_period": "Annual 2013 through 2025",
+  "status": "CC BY 4.0 · Ajman Municipality & Planning Department. Annual network length, 2013–2025. No pipe locations.",
+  "files": [
+    {
+      "url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/the-length-of-the-rain-drainage-networks/records?limit=100",
+      "acquired_at": "2026-12-21T12:06:33Z",
+      "sha256": "7b53ddfa6f66136eeab86eb1fcf05a4b034346345acd6e5e422a7ace3b6c747a",
+      "bytes": 4303
+    },
+    {
+      "url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/the-length-of-the-rain-drainage-networks",
+      "acquired_at": "2026-12-21T18:06:24Z",
+      "sha256": "ea09b27caf79d46ab35bc163314042c7e1ed3cdf1cb6446478b02c43adf63ba0",
+      "bytes": 4636
+    }
+  ]
+},
+{
+  "title": "Ajman — Rainwater pumping station counts",
+  "kind": "catalog",
+  "id": "number-of-rain-water-pimping-stations",
+  "url": "https://data.ajman.ae/explore/assets/number-of-rain-water-pimping-stations/",
+  "publisher": "Municipality & Planning Department, Ajman, United Arab Emirates",
+  "terms_url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/number-of-rain-water-pimping-stations",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "crs": null,
+  "units": "stations",
+  "observation_period": "Annual 2013 through 2025",
+  "status": "CC BY 4.0 · Ajman Municipality & Planning Department. Annual counts, 2013–2025. No pump locations or capacities.",
+  "files": [
+    {
+      "url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/number-of-rain-water-pimping-stations/records?limit=100",
+      "acquired_at": "2026-12-21T12:06:34Z",
+      "sha256": "0244a82e7eae7ddad4bdb50f8122ba31f5f8df3fe2dfee385f1de4b67c505226",
+      "bytes": 4595
+    },
+    {
+      "url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/number-of-rain-water-pimping-stations",
+      "acquired_at": "2026-12-21T18:06:25Z",
+      "sha256": "05d3067d5badd3c1d4d8d1afaac3a4e98e684f46a1c19652aadeca3263e9d651",
+      "bytes": 4615
+    }
+  ]
+},
+{
+  "title": "Ajman — Named areas",
+  "kind": "catalog",
+  "id": "ajman-area",
+  "url": "https://data.ajman.ae/explore/dataset/ajman-area/?flg=en-gb",
+  "publisher": "Municipality & Planning Department, Ajman, United Arab Emirates",
+  "terms_url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/ajman-area",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "crs": "OGC:CRS84 by GeoJSON convention (RFC 7946 section 4). Survey datum unverified.",
+  "units": "Longitude and latitude in decimal degrees",
+  "observation_period": null,
+  "status": "CC BY 4.0 · Ajman Municipality & Planning Department. 20 named area points. Boundaries and observation dates unavailable.",
+  "files": [
+    {
+      "url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/ajman-area/exports/geojson",
+      "acquired_at": "2026-12-21T18:00:19Z",
+      "sha256": "e2199ea55b76c5648da64ec0a14911ad532e39bdbc6e558d8acaf74837c314a5",
+      "bytes": 3531
+    },
+    {
+      "url": "https://data.ajman.ae/api/explore/v2.1/catalog/datasets/ajman-area",
+      "acquired_at": "2026-12-21T18:06:26Z",
+      "sha256": "adf475422e42402c10113985fcde6b6b48013c44a9771f1afdd455f22d18c8d0",
+      "bytes": 3177
+    }
+  ]
+},
+{
+  "title": "NOAA — GHCNh station inventory",
+  "kind": "catalog",
+  "id": "noaa-ghcnh-stations",
+  "publisher": "National Centers for Environmental Information, NOAA, United States",
+  "url": "https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly",
+  "terms_url": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc%3AC01688",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "doi": "https://doi.org/10.25921/jp3d-3v19",
+  "crs": null,
+  "crs_note": "Geographic latitude and longitude. Horizontal datum and coordinate validity dates unverified.",
+  "units": "Decimal degrees, elevation in metres, counts of weather records per month",
+  "observation_period": "UAE-coded station-year inventory rows span 1944–2026 with gaps. Locations have no effective dates.",
+  "status": "US government · GHCNh inventory (CC0) with NOAA station history and NWS point checks. April 2024 map shows verified reporting locations only. No UAE.Stat join.",
+  "files": [
+    {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh-station-list.txt",
+      "acquired_at": "2026-12-21T18:03:57Z",
+      "sha256": "ff451fafc8f251560029e9ed31ebf0f4d12a2ddd492516c0b166c3744cad182a",
+      "bytes": 3459429
+    },
+    {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh-inventory.txt",
+      "acquired_at": "2026-12-21T18:05:50Z",
+      "sha256": "11197a4835d0fafc991bd2aa9a14d4c3410f7a647f9c3cec06e4d46ca99a7b3b",
+      "bytes": 93429630
+    },
+    {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcn-countries.txt",
+      "acquired_at": "2026-12-21T18:05:08Z",
+      "sha256": "dfc325c0f89cc6f95e03ed5d4155a78b644ad28b044017c76fcb709df104df7f",
+      "bytes": 3659
+    },
+    {
+      "url": "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf",
+      "acquired_at": "2026-12-21T18:03:59Z",
+      "sha256": "df5694efdc2d498f006a343165bae65701d14809174b9bed660149bd4fe591b7",
+      "bytes": 423879
+    }
+  ],
+  "metadata": {
+    "sha256": "ff451fafc8f251560029e9ed31ebf0f4d12a2ddd492516c0b166c3744cad182a",
+    "time_extent": [
+      "2024-04-01",
+      "2024-04-30"
+    ],
+    "manifest_sha": "9fc6db7e9bae98831b71bf48077e64a0c2f02b80a3965b29e2ed9e99cff89edb",
+    "geometry_url": "https://aviationweather.gov/api/data/stationinfo?ids=OMAA,OMAD,OMAL,OMDB,OMDW,OMFJ,OMSJ&format=geojson",
+    "history_url": "https://www.ncei.noaa.gov/access/homr/api",
+    "crs": "OGC:CRS84 (GeoJSON), stored as EPSG:4326",
+    "attribution": "NOAA NCEI GHCNh and HOMR · NOAA NWS Aviation Weather Center"
+  }
+},
 {
   "title": "FGIC — Automatic Weather Stations",
   "url": "https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50",
@@ -53,5 +216,32 @@
 },
 {"title":"FGIC — Watershed UAE","url":"https://stgnsdi.fgic.gov.ae/publishing/rest/services/Watershed_UAE/MapServer","kind":"gis","status":"Service metadata located; not verified for production use."},
 {"title":"Dubai Municipality — Open Data","url":"https://www.dm.gov.ae/open-data2/","kind":"catalog","status":"Official catalog; dataset-specific access pending."},
+{
+  "id": "nasa-blue-marble",
+  "kind": "basemap",
+  "title": "NASA · Blue Marble with shaded relief and bathymetry",
+  "publisher": "NASA Earth Observatory via NASA EOSDIS GIBS",
+  "url": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/",
+  "terms_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "license": "NASA media usage guidelines. Credit NASA Earth Observatory and GIBS, respect third-party rights and imply no endorsement.",
+  "status": "Static global reference imagery. No station observations or flood evidence.",
+  "crs": "EPSG:3857",
+  "units": "RGB imagery, 256 by 256 pixels per tile. Projected grid coordinates in metres.",
+  "observation_period": null,
+  "period_note": "The static WMTS layer has no time dimension. Station dates do not select imagery.",
+  "tile_url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+  "metadata": {
+    "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml",
+    "acquired_at": "2026-12-22T10:40:54Z",
+    "sha256": "d779b1e9d74845e0d93243865d207e0e70a26daaf27ba197d87d4762f3fadd2a",
+    "bytes": 6475247
+  },
+  "reviewed_tile": {
+    "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/0/0/0.jpeg",
+    "acquired_at": "2026-12-22T10:42:52Z",
+    "sha256": "7579ea34c626c2b3ecf4adca28aa5b076882170fa13ecf3387e74f75b763e90a",
+    "bytes": 17819
+  }
+},
 {"title":"UAE Government — Geospatial platforms","url":"https://u.ae/en/about-the-uae/digital-uae/data/geospatial-data-platforms","kind":"catalog","status":"Official discovery portal."}
 ]

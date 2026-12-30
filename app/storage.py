@@ -34,12 +34,13 @@ def client():
     )
 
 
-def object_key(access: Scope, sha: str):
+def object_key(access: Scope, sha: str, *, local=False):
     namespace = hashlib.sha256(json.dumps(access.params).encode()).hexdigest()
-    return f"reports/{namespace}/{sha}.pdf"
+    prefix = "offline" if local else "reports"
+    return f"{prefix}/{namespace}/{sha}.pdf"
 
 
-def store(access, sha, raw):
+def store(access, sha, raw, *, local=False):
     s3 = client()
     try:
         s3.head_bucket(Bucket=BUCKET)
@@ -52,13 +53,15 @@ def store(access, sha, raw):
             pass
     s3.put_object(
         Bucket=BUCKET,
-        Key=object_key(access, sha),
+        Key=object_key(access, sha, local=local),
         Body=raw,
         ContentType="application/pdf",
     )
 
 
-def read(access, sha):
-    response = client().get_object(Bucket=BUCKET, Key=object_key(access, sha))
+def read(access, sha, *, local=False):
+    response = client().get_object(
+        Bucket=BUCKET, Key=object_key(access, sha, local=local)
+    )
     with closing(response["Body"]) as stream:
         return stream.read(MAX_BYTES + 1)

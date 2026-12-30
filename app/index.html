@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="__MODE__" data-atlas='__ATLAS__'>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -50,23 +50,48 @@ nav button { text-align:left; font-size:14px; border-color:transparent; backgrou
 .toolbar { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0 }
 .toolbar .primary { flex:1 }
 .map {
-  position:relative; display:grid; place-items:center; height:clamp(300px,41vh,520px); text-align:center; padding:22px; margin:12px 0;
+  position:relative; display:grid; place-items:center; height:clamp(340px,48vh,610px); text-align:center; padding:22px; margin:12px 0;
   border-radius:14px; border:1px solid var(--line);
   background:linear-gradient(#ffffff08 1px,transparent 1px), linear-gradient(90deg,#ffffff08 1px,transparent 1px),#0b2535;
   background-size:32px 32px;
 }
 .map svg { color:var(--teal); margin-bottom:12px }
 #stationMap { position:absolute; inset:0; border-radius:inherit; text-align:left }
+#mapFrame:has(#stationMap:not([hidden])) { background:radial-gradient(ellipse at center,#143853,#051321 78%) }
+#stationMap.distant .station-code { display:none }
+#mapFrame:has(#stationMap:not([hidden])) #mapNotice { position:absolute; left:12px; bottom:12px; background:#071726ed; padding:8px 12px; border-radius:10px; text-align:left }
+#mapFrame:has(#stationMap:not([hidden])) #mapNotice svg { display:none }
+#mapFrame:has(#stationMap:not([hidden])) #mapNotice :is(h2,p) { margin:0; font-size:13px }
+.imagery { display:flex; align-items:center; gap:7px 12px; flex-wrap:wrap; margin-top:12px; font-size:14px }
+.imagery label { display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; min-height:36px }
+#imagery { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--teal) }
+#globeView { display:inline-flex; align-items:center; gap:7px; justify-content:center }
+#tileStatus { font-size:13px; margin:0 }
+#tileStatus:not(:empty) { margin-bottom:6px }
+#tileCredit { line-height:1.45 }
+#retryTiles { margin-top:6px }
+#stationMap .station-code { pointer-events:none; color:#d3fbf9; font:600 12px/1.5 system-ui,sans-serif; letter-spacing:.04em; background:#081827d9; padding:0 4px; border-radius:5px }
 #mapNotice { pointer-events:none; position:relative; max-width:80% }
 #stationMap canvas:focus-visible { outline-offset:-4px }
-#stationMap .maplibregl-ctrl-group button { color:#122431; min-height:38px; width:38px }
+#stationMap .maplibregl-ctrl-group { border:1px solid var(--line); border-radius:11px; background:#071726eb }
+#stationMap .maplibregl-ctrl-group button { min-height:42px; width:42px; border-color:var(--line) }
+#stationMap .maplibregl-ctrl-icon { filter:brightness(0) invert(1) }
 #mapFilters:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px }
 #mapFilters label { flex:1; min-width:min(155px,100%); margin:0; font-size:14px }
 #mapFilters input { margin-top:4px; color-scheme:dark }
-#loadMap { flex:1 1 160px }
-#clearMap,#resetMap { flex:1 0 auto }
-#stationList { max-height:240px; overflow:auto }
+#research .toolbar button { flex:1 0 auto; white-space:nowrap }
+#stationList { max-height:240px; overflow:auto; padding:4px; margin:4px -4px 18px }
+#stationList:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:7px }
+#stationList button { font-size:14px; text-align:left; overflow-wrap:anywhere }
+#stationList button[aria-pressed=true] { border-color:var(--amber); color:var(--amber) }
+#stationList small { display:block; margin-top:2px }
+#selectedStation { position:absolute; bottom:6px; padding:6px 12px; background:#071726ed; border-radius:10px; pointer-events:none; font-size:13px }
 #mapCredit { font-size:13px; margin-top:8px }
+#mode { background:#08182780; padding:5px 12px; border:1px solid var(--line); border-radius:20px; color:var(--teal) }
+#pagePreview { width:min(1000px,96vw); padding:12px; background:#081827; color:inherit; border:1px solid var(--line); border-radius:14px }
+#pagePreview::backdrop { background:#031421ce }
+#pagePreview img { width:100%; display:block }
+#pagePreview form { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:10px; background:#081827; padding:6px }
 #mapBounds { font-variant-numeric:tabular-nums; display:block }
 .tile { border:1px solid var(--line); border-radius:12px; background:#07172633; padding:15px; margin:10px 0 }
 .layer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px }
@@ -75,6 +100,30 @@ nav button { text-align:left; font-size:14px; border-color:transparent; backgrou
 #answer,.excerpt { white-space:pre-wrap }
 .excerpt { max-height:300px; overflow:auto; margin-top:12px }
 summary { font-weight:600; color:var(--teal) }
+#rainControls { margin:0; border:0; padding:0; min-width:0 }
+#rainControls [hidden] { display:none }
+#rainPair { margin-top:10px }
+#rainControls .toolbar button { flex:1 0 auto }
+.rain-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px }
+.rain-grid label { margin:0; font-size:14px }
+.rain-grid select { margin:5px 0; padding:10px 8px }
+.rain-pair { display:flex; flex-wrap:wrap; gap:8px }
+.rain-pair label { flex:1 1 84px; min-width:0 }
+.rain-side { border:1px solid var(--line); background:#07172640; padding:12px; border-radius:12px; min-width:0 }
+.rain-side .eyebrow { color:var(--teal); margin-bottom:8px }
+.rain-side:last-child .eyebrow { color:#accaff }
+#rainResult { font-variant-numeric:tabular-nums }
+#rainResult h2 { font-size:24px; margin:0 }
+.rain-bar { margin:14px 0 }
+.rain-bar progress { width:100%; display:block; height:9px; margin:6px 0; border:0; border-radius:8px; overflow:hidden; appearance:none; background:#061523; --bar:var(--teal) }
+.rain-bar progress::-webkit-progress-bar { background:#061523 }
+.rain-bar progress::-webkit-progress-value { background:var(--bar) }
+.rain-bar progress::-moz-progress-bar { background:var(--bar) }
+.rain-bar + .rain-bar progress { --bar:#accaff }
+.rain-bar strong { font-size:17px }
+#rainProvenance small { display:block; margin:7px 0 }
+#rainProvenance details { margin-top:8px }
+#rainControls:disabled { opacity:.7 }
 footer { padding:0 28px 20px }
 @media (max-width:1060px) {
   main { grid-template-columns:220px minmax(0,1fr) }
@@ -87,7 +136,7 @@ footer { padding:0 28px 20px }
   .glass { padding:16px }
   nav { grid-template-columns:repeat(2,minmax(0,1fr)) }
   nav button { padding:8px }
-  .map { min-height:225px }
+  .map { height:clamp(320px,48vh,440px) }
   input,select,textarea { font-size:16px }
 }
 @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto; transition:none; animation:none } }
@@ -97,7 +146,7 @@ footer { padding:0 28px 20px }
 <header>
   <strong><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2 26 14 14 26 2 14Z"/><path d="M14 9 19 14 14 19 9 14Z" fill="currentColor"/></svg>GeoIntel AI</strong>
   <span class="muted">UAE Flood &amp; Urban Resilience</span>
-  <small>Local development</small>
+  <small id="mode">Local development</small>
 </header>
 <main>
   <aside class="glass" aria-label="Workspace settings">
@@ -121,7 +170,7 @@ footer { padding:0 28px 20px }
     </div>
     <hr>
     <h3>Knowledge scope</h3>
-    <p>UAE government sources</p>
+    <p>UAE government reports</p>
     <h3>Study period</h3>
     <p class="muted">Map dates filter station records only. Include a period in your research question.</p>
   </aside>
@@ -130,28 +179,43 @@ footer { padding:0 28px 20px }
       <div class="eyebrow">Spatial intelligence / Research</div>
       <h1>Explore flood evidence</h1>
       <p class="muted">Check rainfall records against their source pages and reporting periods.</p>
+      <label>Station source
+        <select id="mapSource">
+          <option value="noaa-ghcnh-stations">NOAA · April 2024</option>
+          <option value="fgic-aws-50">FGIC · Union Atlas</option>
+        </select>
+      </label>
       <div id="mapFilters" hidden>
         <label>From<input type="date" id="mapFrom"></label>
         <label>Through<input type="date" id="mapTo"></label>
       </div>
+      <div class="imagery">
+        <label><input type="checkbox" id="imagery" checked>NASA Blue Marble</label>
+        <small id="tileMode">Online reference imagery · Tile requests go to NASA</small>
+      </div>
       <div class="toolbar">
-        <button id="loadMap" class="primary">Open station map</button>
+        <button id="globeView" class="primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Globe</button>
+        <button id="loadMap">Open station map</button>
         <button id="resetMap" hidden>Full extent</button>
         <button id="clearMap" hidden>Clear map</button>
       </div>
       <div id="mapStatus" role="status"></div>
       <div class="map" id="mapFrame">
-        <div id="stationMap" aria-label="Station locations" hidden></div>
+        <div id="stationMap" aria-label="Globe and station locations" hidden></div>
+        <div id="selectedStation" role="status" hidden></div>
         <div id="mapNotice">
           <svg width="52" height="52" viewBox="0 0 48 48" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round">
             <path d="M4 15 24 5 44 15 24 25Z M4 24 24 34 44 24 M4 33 24 43 44 33"/>
           </svg>
           <h2 id="mapTitle">Map workspace</h2>
-          <p class="muted" id="mapHint">Open the map to check station availability in your workspace.</p>
+          <p class="muted" id="mapHint">Explore the globe or open the station map to focus on the UAE.</p>
         </div>
       </div>
+      <div id="tileStatus" role="status"></div>
+      <button id="retryTiles" hidden>Retry imagery</button>
+      <small id="tileCredit" hidden><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/" target="_blank" rel="noopener noreferrer">NASA Earth Observatory · Blue Marble</a> via GIBS · Static mosaic, independent of station dates.</small>
       <small id="mapBounds"></small>
-      <p id="mapCredit" class="muted"></p>
+      <div id="mapCredit" class="muted"></div>
       <div id="stationList" hidden></div>
       <h2 class="eyebrow">Layer inventory</h2>
       <div class="tile layer">Weather stations <span class="status" id="stationState">No layer loaded</span></div>
@@ -161,8 +225,8 @@ footer { padding:0 28px 20px }
     <section id="sources" hidden>
       <h1>Government sources</h1>
       <div class="tile">
-        <h2>Index a report</h2>
-        <p class="muted">Indexing sends extracted text to OpenAI. Confirm reuse permission first. Only a checksum match is accepted.</p>
+        <h2 id="uploadTitle">Index a report</h2>
+        <p id="uploadHint" class="muted">Indexing sends extracted text to OpenAI. Confirm reuse permission first. Only a checksum match is accepted.</p>
         <label for="source">Official report</label>
         <select id="source"></select>
         <label for="pdf">Report PDF · Up to 20 MB</label>
@@ -178,10 +242,40 @@ footer { padding:0 28px 20px }
       <div id="registry">Loading government sources…</div>
     </section>
     <section id="analytics" hidden>
-      <h1>Evidence analytics</h1>
-      <div class="tile">Rainfall comparison<p class="status">Awaiting verified observations</p></div>
-      <div class="tile">Infrastructure exposure<p class="status">INSUFFICIENT_DATA</p></div>
-      <div class="tile">Flood risk assessment<p class="status">Not evaluated</p></div>
+      <div class="eyebrow">Evidence analytics / UAE.Stat</div>
+      <h1>Rainfall comparison</h1>
+      <p class="muted">Compare two stations or periods using published calendar totals.</p>
+      <button id="rainLoad">Load observations</button>
+      <form id="rainForm" hidden>
+        <fieldset id="rainControls">
+          <div class="rain-grid">
+            <label>Measure
+              <select id="rainIndicator">
+                <option value="RAIN_TOTAL">Total rainfall (mm)</option>
+                <option value="RAINY_DAYS">Rainy days</option>
+              </select>
+            </label>
+            <label>Frequency
+              <select id="rainFrequency">
+                <option value="monthly">Monthly</option>
+                <option value="annual">Annual</option>
+              </select>
+            </label>
+          </div>
+          <div class="rain-grid" id="rainPair"></div>
+          <div class="toolbar">
+            <button id="rainCompare" type="submit" class="primary">Compare observations</button>
+            <button id="rainSwap" type="button">Swap A and B</button>
+          </div>
+        </fieldset>
+      </form>
+      <div role="status" id="rainStatus"></div>
+      <div class="tile" id="rainResult" aria-live="polite" hidden></div>
+      <div id="rainProvenance"></div>
+      <hr>
+      <h2>Infrastructure exposure</h2>
+      <p class="status">INSUFFICIENT_DATA</p>
+      <p class="muted">Verified flood footprints and infrastructure geometries are unavailable. Rainfall alone cannot establish flood depth, extent or future probability.</p>
     </section>
     <section id="history" hidden>
       <h1>Query history</h1>
@@ -198,6 +292,7 @@ footer { padding:0 28px 20px }
       <button id="evaluationButton">Refresh citation checks</button>
       <div id="evaluationStatus" role="status"></div>
       <div id="checks" class="tile">Refresh to view citation checks.</div>
+      <div id="localChecks"></div>
       <p class="muted">Hybrid search combines keywords and embeddings. Each cited passage must match a retrieved source. Rainfall rows also require a verified chart.</p>
       <small>Check relevance and interpretation against the original page. These counts do not measure answer accuracy.</small>
     </section>
@@ -212,17 +307,34 @@ footer { padding:0 28px 20px }
     <hr>
     <h3>Evidence inspector</h3>
     <div id="evidence" class="tile muted">No retrieved sources.</div>
-    <small>Open Government sources to index the official report before querying.</small>
+    <small id="reportHint">Open Government sources to index the official report before querying.</small>
     <hr>
     <h3>Execution metrics</h3>
     <p id="metrics" class="muted">Not measured</p>
   </aside>
 </main>
+<dialog id="pagePreview" aria-labelledby="previewTitle">
+  <form method="dialog"><strong id="previewTitle"></strong><button>Close</button></form>
+  <img id="pageImage" alt="Original FCSC report page">
+</dialog>
 <footer>Annual and monthly rainfall cannot establish event flood depth, inundation extent or future flood probability.</footer>
 <script type="module" nonce="__CSP_NONCE__">
 import Keycloak from '/vendor/keycloak.js';
 import {stationMap} from '/vendor/map.mjs';
+import {rainfallPanel} from '/vendor/analytics.mjs';
 const $ = id => document.getElementById(id);
+const mode = document.documentElement.dataset.mode;
+const offline = mode === 'offline';
+$('mode').textContent = offline ? 'Offline · No model calls' : 'Online · External processing possible';
+if (offline) {
+  $('tileMode').textContent = 'Local tiles · World overview and UAE detail';
+  $('uploadTitle').textContent = 'Private offline report';
+  $('uploadHint').textContent = 'Save the original FCSC PDF in this workspace. GeoIntel verifies its checksum and searches it locally. No cloud indexing or model charges.';
+  $('upload').textContent = 'Save offline';
+  $('refreshJobs').textContent = 'Check local copy';
+  $('reportHint').textContent = 'Save the PDF under Government sources. Ask about 2024 annual station rainfall or monthly means. Other keywords find pages for manual review.';
+}
+$('pagePreview').onclose = () => $('pageImage').removeAttribute('src');
 const reports = new Map();
 let session = new AbortController();
 
@@ -250,6 +362,7 @@ for (const button of document.querySelectorAll('nav button')) {
     }
     const heading = $(button.dataset.page).querySelector('h1');
     if (button.dataset.page === 'research') mapView.resize();
+    if (button.dataset.page === 'analytics') rainfall.load();
     heading.tabIndex = -1;
     heading.focus();
   };
@@ -265,6 +378,10 @@ async function registry() {
       const tile = append($('registry'), 'div', '', 'tile');
       link(tile, row.title, row.url);
       append(tile, 'p', row.status);
+      if (row.kind === 'basemap') {
+        append(tile, 'p', row.publisher + ' · ' + row.crs, 'muted');
+        link(tile, 'NASA media usage guidelines', row.terms_url);
+      }
       if (row.id === 'fgic-aws-50') {
         append(tile, 'p', row.publisher + ' · ' + row.crs, 'muted');
         append(tile, 'p', 'Published date range ' + row.metadata.time_extent.join(' – ') + ' · Metadata only', 'muted');
@@ -284,9 +401,12 @@ async function registry() {
 }
 registry();
 
-const actions = {ask:'askStatus', historyButton:'historyStatus', upload:'uploadStatus', evaluationButton:'evaluationStatus', loadMap:'mapStatus'};
+const actions = {ask:'askStatus', historyButton:'historyStatus', upload:'uploadStatus', evaluationButton:'evaluationStatus', loadMap:'mapStatus', rainLoad:'rainStatus', rainCompare:'rainStatus'};
 const mapView = stationMap(run, () => session.signal);
+const rainfall = rainfallPanel(run, () => session.signal, append, link);
 function clearResults() {
+  $('pagePreview').close();
+  $('pageImage').removeAttribute('src');
   $('answer').textContent = 'No query submitted.';
   $('evidence').textContent = 'No retrieved sources.';
   $('metrics').textContent = 'Not measured';
@@ -295,6 +415,7 @@ function clearResults() {
 function resetSession() {
   session.abort();
   mapView.clear();
+  rainfall.clear();
   session = new AbortController();
   for (const [button, status] of Object.entries(actions)) {
     $(button).disabled = false;
@@ -309,6 +430,7 @@ function resetSession() {
   $('usage').textContent = 'Refresh history to view reported tokens.';
   $('runs').textContent = 'Refresh to view your recent queries.';
   $('checks').textContent = 'Refresh to view citation checks.';
+  $('localChecks').replaceChildren();
   clearResults();
 }
 const home = location.origin + '/';
@@ -364,7 +486,10 @@ async function signIn() {
     $('login').onclick = () => location.replace(home);
   }
 }
-$('workspace').onchange = resetSession;
+$('workspace').onchange = () => {
+  resetSession();
+  if (!$('analytics').hidden) rainfall.load();
+};
 window.addEventListener('pagehide', () => signedOut('Signed out.'));
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.replace(home);
@@ -391,10 +516,11 @@ async function run(button, progress, task) {
     }
     if (current.signal.aborted) throw Error();
     const response = await fetch(url, {
-      ...options, signal:current.signal, cache:'no-store',
+      ...options, signal:options.signal ? AbortSignal.any([current.signal,options.signal]) : current.signal, cache:'no-store',
       headers:{...options.headers, Authorization:'Bearer ' + oidc.token,
         'X-Tenant-ID':grant.tenant_id, 'X-Workspace-ID':grant.workspace_id}
     });
+    if (response.ok && url.startsWith('/gis/basemap/')) return response.arrayBuffer();
     if (response.ok && onJob) {
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = '';
@@ -470,6 +596,10 @@ async function followJob(request, job) {
 }
 
 $('refreshJobs').onclick = () => run('upload', 'Checking job status…', async request => {
+  if (offline) {
+    const result = await request('/local/report');
+    return result.available ? 'Verified local PDF available in this workspace.' : 'No local PDF saved in this workspace.';
+  }
   const jobs = await request('/jobs');
   const job = jobs.find(item => item.source === $('source').value);
   if (!job) return 'No indexing job for this report in your workspace.';
@@ -493,6 +623,10 @@ $('upload').onclick = () => run('upload', 'Checking and storing PDF…', async r
   const data = new FormData();
   data.append('file', file);
   data.append('source', $('source').value);
+  if (offline) {
+    const saved = await request('/local/report', {method:'POST', body:data});
+    return (saved.duplicate ? 'Already saved offline. ' : 'Saved offline. ') + saved.pages + ' pages · 0 model tokens.';
+  }
   const job = await request('/documents', {method:'POST', body:data});
   return followJob(request, job);
 });
@@ -507,7 +641,7 @@ $('ask').onclick = () => run('ask', 'Searching your evidence…', async request 
   const question = $('question').value.trim();
   if (!question) throw Error('Enter a research question.');
   const result = await request('/query', {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question})
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question,mode})
   });
   $('answer').textContent = result.answer;
   const metrics = result.metrics;
@@ -515,6 +649,7 @@ $('ask').onclick = () => run('ask', 'Searching your evidence…', async request 
     const parts = [['Server', metrics.server_ms], ['Retrieval', metrics.retrieval_ms], ['Generation', metrics.generation_ms]];
     $('metrics').textContent = parts.filter(([, ms]) => Number.isFinite(ms))
       .map(([name, ms]) => name + ' ' + ms + ' ms').join(' · ') || 'Not measured';
+    if (metrics.retrieval_method === 'local') $('metrics').textContent += ' · Local · 0 model tokens';
   }
   if (result.evidence.length) $('evidence').replaceChildren();
   for (const item of result.evidence) {
@@ -523,20 +658,35 @@ $('ask').onclick = () => run('ask', 'Searching your evidence…', async request 
     const cited = metrics?.cited_ids?.includes(item.id);
     append(details, 'summary', '[' + item.id + '] Page ' + item.page + (cited ? ' · Cited' : ''));
     if (report && report.sha256 === item.sha) {
-      link(details, report.title, report.url + '#page=' + item.page);
+      if (metrics?.retrieval_method === 'local') {
+        const preview = append(details, 'button', 'View original page ' + item.page);
+        preview.onclick = () => run('ask', 'Opening verified page…', async request => {
+          const page = await request('/local/report/' + item.page);
+          if (!preview.isConnected || page.sha256 !== item.sha || page.page !== item.page) return;
+          $('previewTitle').textContent = report.title + ' · Page ' + page.page;
+          $('pageImage').src = 'data:image/png;base64,' + page.png;
+          $('pagePreview').showModal();
+        });
+      } else link(details, report.title, report.url + '#page=' + item.page);
       append(details, 'p', report.publisher);
       if (item.page === 34) append(details, 'p', report.observation_period);
     }
     append(details, 'p', item.body, 'excerpt').tabIndex = 0;
   }
+  if (metrics?.retrieval_method === 'local' && metrics.citation_status === 'empty') return 'Save the original PDF in Government sources first.';
+  if (metrics?.retrieval_method === 'local' && !metrics.cited_ids.length && result.evidence.length) return 'Keyword matches only. Review the original pages below.';
   if (metrics?.citation_status === 'rejected') return 'The response failed citation checks. Review the retrieved pages.';
   if (metrics?.citation_status === 'abstained') return 'The retrieved sources could not support an answer.';
 });
 
 $('evaluationButton').onclick = () => run('evaluationButton', 'Loading citation checks…', async request => {
   const checks = $('checks');
+  $('localChecks').replaceChildren();
   checks.replaceChildren();
   const rows = await request('/history');
+  const local = rows.filter(r => r.status === 'COMPLETED' && r.metrics?.retrieval_method === 'local');
+  if (local.length) $('localChecks').textContent = 'Local search · ' + local.length + ' queries · ' +
+    local.filter(r => r.metrics.citation_status === 'validated').length + ' with verified citations · 0 model tokens';
   const statuses = rows.filter(r => r.status === 'COMPLETED' && r.metrics?.retrieval_method === 'hybrid')
     .map(r => r.metrics.citation_status);
   if (!statuses.length) {
@@ -564,7 +714,8 @@ $('historyButton').onclick = () => run('historyButton', 'Loading your history…
   if (!rows.length) return 'No queries in your history.';
   for (const row of rows) {
     const tile = append($('runs'), 'div', '', 'tile');
-    append(tile, 'small', new Date(row.created_at).toLocaleString() + ' · ' + row.status);
+    append(tile, 'small', new Date(row.created_at).toLocaleString() + ' · ' + row.status +
+      (row.metrics?.retrieval_method === 'local' ? ' · Local · 0 model tokens' : ''));
     append(tile, 'p', row.question);
     if (row.answer) append(tile, 'p', row.answer, 'muted');
   }

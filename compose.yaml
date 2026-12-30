@@ -1,6 +1,7 @@
 x-issuer: &issuer http://127.0.0.1:${KEYCLOAK_PORT:-8180}/realms/geointel
 x-api-image: &api-image ${COMPOSE_PROJECT_NAME:-geointel-rag}-api
 x-runtime: &runtime
+  GEOINTEL_OFFLINE: ${GEOINTEL_OFFLINE:-true}
   PGHOST: db
   PGDATABASE: geo
   PGUSER: geo_app
@@ -116,13 +117,21 @@ services:
   api:
     image: *api-image
     build: .
+    volumes:
+      - ./data/offline:/srv/data/offline:ro
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       <<: *runtime
+      API_POOL_SIZE: ${API_POOL_SIZE:-8}
+      QUERIES_PER_MINUTE: ${QUERIES_PER_MINUTE:-20}
+      INGESTIONS_PER_MINUTE: ${INGESTIONS_PER_MINUTE:-5}
       OIDC_ISSUER: *issuer
       OIDC_JWKS_URL: http://keycloak:8080/realms/geointel/protocol/openid-connect/certs
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/auth/config', timeout=2).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
       interval: 15s
       start_period: 10s
       start_interval: 2s

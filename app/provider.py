@@ -17,7 +17,28 @@ class TransientProviderError(HTTPException):
     """A worker may retry these failures with a bounded backoff."""
 
 
+# The SDK may report the same insufficient_quota type for different hard limits.
+# Never forward arbitrary provider messages or unrecognized codes to users.
+QUOTA_ERRORS = {
+    "credit_balance_exhausted": "Check the paying organization's API credit balance.",
+    "organization_spend_limit_exceeded": "Check the API organization's spending limit.",
+    "project_spend_limit_exceeded": "Check the API project's spending limit.",
+    "api_key_spend_limit_exceeded": "Check the project API key's spending limit.",
+    "organization_usage_limit_exceeded": "Check the organization's API usage limit.",
+}
+
+
+def offline():
+    return os.getenv("GEOINTEL_OFFLINE", "true") != "false"
+
+
+def require_online():
+    if offline():
+        raise HTTPException(503, "Offline mode. External processing is disabled.")
+
+
 def client():
+    require_online()
     if not os.getenv("OPENAI_API_KEY", "").strip():
         raise HTTPException(503, "Development OpenAI API key is not configured")
     if os.getenv("FCSC_PROVIDER_ALLOWED") != "true":
@@ -28,14 +49,16 @@ def client():
 def provider_error(exc):
     """Keep upstream response bodies and account details out of the API."""
     if isinstance(exc, RateLimitError):
+        code = getattr(exc, "code", None)
+        if isinstance(code, str) and code in QUOTA_ERRORS:
+            return HTTPException(429, f"OpenAI ({code}). {QUOTA_ERRORS[code]}")
         if (
-            getattr(exc, "code", None)
-            in ("insufficient_quota", "credit_balance_exhausted")
+            code == "insufficient_quota"
             or getattr(exc, "type", None) == "insufficient_quota"
         ):
             return HTTPException(
                 429,
-                "OpenAI API quota exhausted. Check project billing before retrying.",
+                "OpenAI API quota unavailable. Check project billing and limits before retrying.",
             )
         return TransientProviderError(429, "OpenAI rate limit reached. Retry later.")
     if isinstance(exc, (APIConnectionError, InternalServerError)):

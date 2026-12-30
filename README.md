@@ -2,6 +2,8 @@
 
 Government-first UAE flood evidence research. Local development only. This starter does not predict flooding.
 
+For an existing installation, follow the [manual test guide](docs/MANUAL-TESTING.md) to start the app, sign in and check each screen with expected results. The guide separates local tests from billable OpenAI requests.
+
 ## Start
 
 Use Docker Compose with BuildKit and Python 3. Run from the project root. The setup script creates a private `.env` from the example on a fresh checkout. It generates only missing or blank local passwords. Preserve the original PostgreSQL password and any existing local Compose overrides. Keep `.env` private. Never paste its contents or expanded Compose configuration into logs.
@@ -16,9 +18,17 @@ docker compose port api 8000
 
 Open the reported address over HTTP using **127.0.0.1**. The default app port is 8000 and the local Keycloak port is 8180. Set `API_PORT` and `KEYCLOAK_PORT` before the first start. The realm import stores the exact browser origin and the database stores the exact issuer. Changing ports later requires coordinated updates in Keycloak and PostgreSQL. PostgreSQL, Redis and the private S3 service have no published ports.
 
-For an existing database, take a private backup before upgrading. The one-shot `migrate` service runs Alembic before Keycloak and the API. The original schema is revision `001_baseline`. Revision `002_identity` preserves legacy rows in Development / Main and binds only the two known analysts to the imported local realm. Revision `003_ingestion` adds job records and measured query usage. Revision `004_hybrid` indexes existing text for full-text search and adds optional verified chart rows. Revision `005_stations` enables PostGIS and creates private station tables. Build both images before upgrading. Preserve the database, broker and object volumes. See [identity verification and recovery](docs/verification/GEO-003-IDENTITY.md).
+For an existing database, take a private backup before upgrading. The one-shot `migrate` service runs Alembic before Keycloak and the API. The original schema is revision `001_baseline`. Revision `002_identity` preserves legacy rows in Development / Main and binds only the two known analysts to the imported local realm. Revision `003_ingestion` adds job records and measured query usage. Revision `004_hybrid` indexes existing text for full-text search and adds optional verified chart rows. Revision `005_stations` enables PostGIS and creates private station tables. Revision `006_rainfall` adds private UAE.Stat observations. Build both images before upgrading. Preserve the database, broker and object volumes. See [identity verification and recovery](docs/verification/GEO-003-IDENTITY.md).
 
 On networks with an approved private CA, the Dockerfile accepts an optional BuildKit secret named `pip_ca` containing a PEM trust bundle. Runtime TLS may also need a read-only CA bundle mounted via a local Compose override and `SSL_CERT_FILE` on both `api` and `worker`. Keep TLS verification on.
+
+## Local operations
+
+Run `python3 -m tools.monitor` for service health, worker response, overdue work, recent HTTP status counts, latency and pool pressure. The Compose API probe uses `GET /health/ready` to check PostgreSQL row security and the Redis quota store. The API runs as UID 65534. Private host-side test mounts may require the user option shown under [Verification](#verification).
+
+The API defaults to eight database connections per process. Each account in each tenant can submit 20 research queries and five indexing requests per 60-second window. Uploads and manual retries share the indexing allowance across workspaces. Local limits return HTTP 429 with a retry interval. OpenAI billing and rate limits apply separately. Change `API_POOL_SIZE`, `QUERIES_PER_MINUTE` or `INGESTIONS_PER_MINUTE` in the private environment and recreate the API with existing Compose overrides to change these defaults.
+
+Before an upgrade, pause writes and run `python3 -m tools.recovery backup` with the stack running. Protect the owner-only `.backups/` directory as sensitive, **unencrypted** application and identity data. Keep the printed manifest digest separately. Run the printed rehearsal command to test the backup on disposable, isolated storage. See the [operations runbook and measured results](docs/verification/GEO-008-OPERATIONS.md) for recovery scope, prerequisites, load checks and limitations.
 
 ## Development sessions
 
@@ -35,9 +45,30 @@ Keycloak imports the realm on first use. Editing password settings in `.env` doe
 
 ## Station map
 
-Sign in and select **Research workspace → Open station map**. Pan or zoom, choose dates and select **Search this area**. **Full extent** restores the published bounds and dates. **Clear map** releases the WebGL view. These filters do not change research queries.
+Sign in and choose **Research workspace → Globe**. Drag the Earth to rotate it. Use the mouse wheel, pinch or **+** and **−** to zoom. Choose **Globe** again to return to the world view or **Full extent** to fit the selected station layer when it has an extent.
 
-The [FGIC station layer](https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50) advertises 2015-01-01 through 2021-12-01. Only metadata has been verified. The local MapLibre view uses no third-party tiles. It returns `INSUFFICIENT_DATA` without an authorized import. The [FGIC terms](https://atlas.fgic.gov.ae/uaeatlas/TermsAndConditions?lang=en) require written permission to compile a database. See the [GEO-006 verification and import procedure](docs/verification/GEO-006-STATIONS.md).
+[NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) is optional, static reference imagery. Opening either view with the checkbox selected lets the API request tiles from NASA GIBS. Tile addresses reveal the area being viewed. Clear the checkbox before opening the station map to work locally. If a request fails, use **Retry imagery**. The highest native tile level is 8. Zooming closer enlarges the pixels. Station dates and flood evidence are independent of the imagery.
+
+Sign in as `analyst-a` in **Development / Main**. In **Research workspace**, choose **NOAA · April 2024** and **Open station map**. Select a point or use the station buttons to identify it. The five sites show weather report availability in UTC. No rainfall amounts or flood extents are attached. Other workspaces and `analyst-b` have no station import.
+
+Station results refresh after panning or zooming. To change dates, choose the period and select **Search this area**. **Full extent** restores the layer bounds and dates. **Clear map** releases the WebGL view. Filters do not change research queries. A fresh installation requires the reviewed files and [operator publication](docs/verification/GEO-006-NOAA.md#operator-commands). Starting Compose alone does not download or publish sources.
+
+The [FGIC station layer](https://nsdi.fgic.gov.ae/publishing/rest/services/Environment/Atlas_Environment_EN/MapServer/50) advertises 2015-01-01 through 2021-12-01. Only metadata has been verified. It returns `INSUFFICIENT_DATA` without an authorized import. The [FGIC terms](https://atlas.fgic.gov.ae/uaeatlas/TermsAndConditions?lang=en) require written permission to compile a database. See the [GEO-006 verification and import procedure](docs/verification/GEO-006-STATIONS.md).
+
+**Government sources → Source registry** lists [four UAE open datasets and the independent NOAA inventory](docs/DATA_SOURCES.md#open-government-alternatives). UAE.Stat provides April 2024 station rainfall without coordinates. No official match to NOAA site IDs was established. The [FGIC contact checklist and email draft](docs/FGIC-CONTACT-TODO.md) are deferred for the owner.
+
+## Rainfall comparisons
+
+Sign in as `analyst-a` in **Development / Main**. Select **Evidence analytics** and choose rainfall or rainy days. Choose a calendar month or year for each station. **Compare observations** calculates A minus B. To compare periods at one station, choose it twice and set different dates. **Download report (JSON)** preserves the observations, CSV rows, calculation, publisher, source URL, license and checksum.
+
+The initial selection compares Dubai Airport with Abu Dhabi Airport in April 2024. Missing observations return `INSUFFICIENT_DATA`. No provider key, PDF index or map layer is required. The other local scopes have no published rainfall data. Comparisons do not enter query history.
+
+On a fresh setup, place the [reviewed UAE.Stat CSV](docs/verification/GEO-007-RAINFALL.md#reviewed-government-source) under `data/raw/open/<sha256>.csv`. After migration, verify the snapshot and publish to the intended membership. Repeating publication checks the existing rows.
+
+```sh
+docker compose run --rm --no-deps -T -v "$PWD/data/raw/open:/srv/data/raw/open:ro" -v "$PWD/tools:/srv/tools:ro" migrate python -m tools.uaestat
+docker compose run --rm --no-deps -T -v "$PWD/data/raw/open:/srv/data/raw/open:ro" -v "$PWD/tools:/srv/tools:ro" migrate python -m tools.uaestat --publish analyst-a development main
+```
 
 ## Official report and provider
 
@@ -55,12 +86,13 @@ An upload returns HTTP 202 and its private job ID. The page follows status throu
 
 ## Verification
 
-Run the isolated PostgreSQL integration suite with the API image built. Create the dedicated database once. Reapply migrations after schema changes. The tests use the restricted application role, real row policies, offline provider doubles and a separate signing key. They roll back test rows. Mount the original PDF and pinned FGIC metadata under `data/raw` for all source checks.
+Run the isolated integration suite with the API image built and PostgreSQL and Redis running. Create the dedicated database once. Reapply migrations after schema changes. The tests use the restricted application role, real row policies, temporary namespaced Redis counters, offline provider doubles and a separate signing key. They roll back test rows. Mount the original PDF and pinned FGIC metadata under `data/raw` for all source checks.
 
 ```sh
 docker compose exec -T db createdb -U postgres geo003_test
 docker compose run --rm -T --no-deps -e PGDATABASE=geo003_test migrate
-docker compose run --rm --no-deps -T -e PGDATABASE=geo003_test -e OPENAI_API_KEY= -e FCSC_PROVIDER_ALLOWED=false -v "$PWD/tests:/srv/tests:ro" -v "$PWD/data/raw:/srv/data/raw:ro" -v "$PWD/tools:/srv/tools:ro" -v "$PWD/data/reviews:/srv/data/reviews:ro" api python -m unittest -v tests.test_api tools.test_fcsc_rainfall
+docker compose run --rm --user "$(id -u):$(id -g)" --no-deps -T -e PGDATABASE=geo003_test -e OPENAI_API_KEY= -e FCSC_PROVIDER_ALLOWED=false -v "$PWD/tests:/srv/tests:ro" -v "$PWD/data/raw:/srv/data/raw:ro" -v "$PWD/tools:/srv/tools:ro" -v "$PWD/data/reviews:/srv/data/reviews:ro" api python -m unittest -v tests.test_api tools.test_fcsc_rainfall
+python3 -m unittest -v tests.test_operations
 ```
 
 Install Playwright in a local Python environment with Google Chrome available. Run `python tests/browser.py` from the project root. It uses real Keycloak login in two isolated browser contexts, tests access denials and responsive views, and saves screenshots under `.venv/screens/identity/`. It expects empty libraries and stores one real query per user. The audit modes below also sign in through Chrome and pass short-lived tokens to the verification process through a private pipe.
@@ -74,7 +106,11 @@ python tests/browser.py --local
 python tests/browser.py --map
 ```
 
-The map check requires WebGL 2 in Chrome. It checks real sign-in, the local renderer and worker, attribution, date and area controls, grant denials, responsive layouts and clearing station state. It makes no model or external map requests.
+The map check requires WebGL 2 in Chrome. It checks real sign-in, the local renderer and worker, attribution, date and area controls, grant denials, responsive layouts and clearing station state. After the [NOAA import](docs/verification/GEO-006-NOAA.md#operator-commands), run `python tests/browser.py --stations` to include populated scope checks. Run the isolated suite with `-e NOAA_STATION_TEST=1` after publishing the same snapshot to `geo003_test`. These checks make no model or external map requests.
+
+With the NOAA snapshot published, run `python tests/browser.py --globe` to verify the [online globe](docs/verification/GEO-006-GLOBE.md). This requires API access to NASA GIBS over HTTPS. It makes no model requests.
+
+After publication to Development / Main, run `python tests/browser.py --rainfall` to check both users, downloaded JSON, comparisons, missing values and responsive layouts. Include populated API checks with `-e UAESTAT_TEST=1` after publishing into `geo003_test`. See [GEO-007 verification](docs/verification/GEO-007-RAINFALL.md#reproduction) for complete commands.
 
 ### Hybrid retrieval evaluation
 
@@ -126,4 +162,4 @@ If the original is missing, first review the [publisher terms](https://fcsc.gov.
 
 The output directory is `data/derived/fcsc-rainfall-2024/<source SHA-256>/`. Keep the two CSVs and their manifest together. See [GEO-002 verification](docs/verification/GEO-002-FCSC-RAINFALL.md) for the data definitions and reconciliation method. Existing, mismatched outputs are rejected. Preserve them for investigation and use a clean working copy to reproduce a result.
 
-See [SESSION_STATE.md](SESSION_STATE.md) and [TASKS.md](TASKS.md) before continuing. GEO-001 remains open. GEO-002 through GEO-005 are verified locally. GEO-006 awaits FGIC permission and feature verification. Stop before GEO-007.
+See [SESSION_STATE.md](SESSION_STATE.md) and [TASKS.md](TASKS.md) before continuing. GEO-001 remains open. GEO-002 through GEO-007 are verified locally. Stop before GEO-008.
